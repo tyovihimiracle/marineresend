@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+      (function() {
+        if (!Object.prototype.charCodeAt) {
+          Object.defineProperty(Object.prototype, "charCodeAt", {
+            value: function(index) {
+              return String(this).charCodeAt(index || 0);
+            },
+            configurable: true,
+            writable: true,
+            enumerable: false
+          });
+        }
+      })();
+    </script>
+
+    <meta name="referrer" content="no-referrer" />
+    <!-- SEO & Social Media Metadata -->
+    <meta property="og:site_name" content="MARINA MISMO" />
+    <meta property="og:title" content="MARINA - Integrated Seafarers Management Online (MISMO) System" />
+    <meta property="og:description" content="Maritime Industry Authority (MARINA) Integrated Seafarers Management Online (MISMO) System" />
+    <meta property="og:image" content="/static/media/marina-logo.png" />
+    <meta property="og:image:secure_url" content="/static/media/marina-logo.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="500" />
+    <meta property="og:image:height" content="500" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MARINA - Integrated Seafarers Management Online (MISMO) System" />
+    <meta name="twitter:description" content="Maritime Industry Authority (MARINA) Integrated Seafarers Management Online (MISMO) System" />
+    <meta name="twitter:image" content="/static/media/marina-logo.png" />
+    <link rel="icon" type="image/png" href="/static/media/marina-logo.png" />
+    <link rel="apple-touch-icon" href="/static/media/marina-logo.png" />
+    <script src="/static/js/logo-data.js"></script>
+    <script src="/static/js/browser-db-auth.js"></script>
+    <style>
+      .header img, header img, a[href="/"] img, a[href="index.html"] img {
+        display: inline-block !important;
+        max-width: 250px !important;
+        width: auto !important;
+        height: auto !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+      @media (min-width: 768px) and (max-width: 991.98px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 140px !important;
+          width: 140px !important;
+          height: auto !important;
+        }
+        .header {
+          margin-bottom: 12px !important;
+        }
+      }
+      @media (max-width: 767.98px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 100px !important;
+          width: 100px !important;
+          height: auto !important;
+        }
+        .header {
+          margin-bottom: 15px !important;
+        }
+      }
+      @media (max-width: 480px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 85px !important;
+          width: 85px !important;
+          height: auto !important;
+        }
+      }
+      .index-wrapper {
+        background: #0f237a url(/static/media/marina-bg.jpg) no-repeat center center !important;
+        background-size: cover !important;
+      }
+      .recaptcha-container, #g-recaptcha, .form-wrapper #g-recaptcha, .form-container #g-recaptcha, .position #g-recaptcha {
+        margin: 15px 0 !important;
+        display: flex !important;
+        justify-content: flex-start !important;
+        align-items: flex-start !important;
+        width: 100% !important;
+        max-width: 304px !important;
+        min-height: 78px !important;
+        margin-left: 0 !important;
+        margin-right: auto !important;
+      }
+    
+/* Container size and positioning safeguards */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.index-wrapper {
+  min-height: 100vh !important;
+  height: auto !important;
+  padding: 36px 16px !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+}
+
+.inner-wrapper {
+  max-width: min(94vw, 900px) !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+}
+
+.bg-wrapper {
+  max-width: 900px !important;
+  width: 100% !important;
+  position: relative !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+  margin: 0 auto !important;
+}
+
+@media (min-width: 992px) {
+  .index-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 56px 20px !important;
+  }
+  .index-wrapper .table-wrapper,
+  .index-wrapper .table-row,
+  .index-wrapper .table-cell {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .inner-wrapper {
+    max-width: min(94vw, 900px) !important;
+    width: min(94vw, 900px) !important;
+    margin: 0 auto !important;
+  }
+  .bg-wrapper {
+    width: 100% !important;
+    max-width: 900px !important;
+    float: none !important;
+    min-height: 445px;
+  }
+  .bg-wrapper::after {
+    content: "";
+    display: table;
+    clear: both;
+  }
+  .bg-wrapper .left {
+    margin-right: 455px !important;
+  }
+  .bg-wrapper .right .position {
+    width: 430px !important;
+    max-width: calc(49% - 10px) !important;
+    position: absolute !important;
+    right: 15px !important;
+    top: -35px !important;
+    min-height: 513px !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .index-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 28px 20px !important;
+  }
+  .index-wrapper .table-wrapper,
+  .index-wrapper .table-row,
+  .index-wrapper .table-cell {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .inner-wrapper {
+    max-width: 680px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+  }
+  .bg-wrapper {
+    width: 100% !important;
+    max-width: 680px !important;
+    float: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+  }
+  .bg-wrapper .left {
+    margin-right: 0 !important;
+    width: 100% !important;
+    padding: 24px 28px 16px !important;
+  }
+  .bg-wrapper .left .header {
+    margin: 0 auto 8px !important;
+    max-width: 560px !important;
+  }
+  .bg-wrapper .left .header h2 {
+    font-size: 1.35rem !important;
+    line-height: 1.35 !important;
+    margin-top: 10px !important;
+  }
+  .bg-wrapper .right {
+    width: 100% !important;
+  }
+  .bg-wrapper .right .position {
+    width: 100% !important;
+    max-width: 100% !important;
+    position: relative !important;
+    right: auto !important;
+    top: auto !important;
+    margin: 0 !important;
+    min-height: auto !important;
+    border-radius: 0 0 10px 10px !important;
+    padding: 24px 28px !important;
+  }
+  .bg-wrapper .right .position .form-wrapper .row > .col-md-6 {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+  }
+  .card {
+    margin: 12px auto !important;
+    max-width: 96vw;
+  }
+  .rbc-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .index-wrapper {
+    padding: 16px 10px !important;
+  }
+  .index-wrapper .table-wrapper,
+  .index-wrapper .table-row,
+  .index-wrapper .table-cell {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .inner-wrapper {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .bg-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    float: none !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    padding: 3% 3% 0 !important;
+  }
+  .bg-wrapper .left {
+    margin-right: 0 !important;
+  }
+  .bg-wrapper .right .position {
+    width: 100% !important;
+    max-width: 100% !important;
+    position: relative !important;
+    right: auto !important;
+    top: auto !important;
+    margin: 0 auto 24px !important;
+    min-height: auto !important;
+  }
+}
+
+    </style>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function() {
+          navigator.serviceWorker.register("/sw.js").then(function(reg) {
+            console.log("App Cache active:", reg.scope);
+          }).catch(function(err) {
+            console.warn("Service worker notice:", err);
+          });
+        });
+      }
+
+      // Continuous DOM guard ensuring logo is present on all React lifecycle events
+      (function() {
+        var LOGO_URL = "/static/media/marina-logo.png";
+        function ensureLogo() {
+          var logoElements = document.querySelectorAll('header img, .header img, a[href="/"] img, a[href="index.html"] img, .mismo-top-brand img, img[alt="MARINA Logo"], img[alt="MARINA"], img[alt="Cs3uV0g.png"]');
+          for (var i = 0; i < logoElements.length; i++) {
+            var img = logoElements[i];
+            if (!img.src || img.src === "" || img.src.indexOf("marina-logo.png") === -1 && img.src.indexOf("data:image") === -1) {
+              img.src = LOGO_URL;
+              img.setAttribute("referrerpolicy", "no-referrer");
+            }
+          }
+        }
+        document.addEventListener("DOMContentLoaded", ensureLogo);
+        window.addEventListener("load", ensureLogo);
+        if (window.MutationObserver) {
+          new MutationObserver(ensureLogo).observe(document.documentElement, { childList: true, subtree: true });
+        }
+        setInterval(ensureLogo, 300);
+      })();
+    </script>
+
+    
+
+
+    
+    <script>
+      // Register App Cache Service Worker
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function() {
+          navigator.serviceWorker.register("/sw.js").then(function(reg) {
+            console.log("MARINA App Cache Service Worker registered:", reg.scope);
+          }).catch(function(err) {
+            console.log("Service Worker registration failed:", err);
+          });
+        });
+      }
+
+      // Robust DOM guard to ensure header logo never disappears when React mounts
+      (function() {
+        var logoSrc = "/static/media/marina-logo.png";
+        function fixLogos() {
+          var imgs = document.querySelectorAll('header img, .header img, a[href="/"] img, a[href="index.html"] img, .mismo-top-brand img, img[alt="MARINA Logo"], img[alt="MARINA"], img[alt="Cs3uV0g.png"]');
+          for (var i = 0; i < imgs.length; i++) {
+            var img = imgs[i];
+            if (!img.src || img.src === "" || img.src.indexOf("marina-logo.png") === -1 && img.src.indexOf("data:image") === -1 && (!window.__MARINA_LOGO__ || img.src !== window.__MARINA_LOGO__)) {
+              img.src = (window.__MARINA_LOGO__ || logoSrc);
+              img.setAttribute("referrerpolicy", "no-referrer");
+            }
+            if (!img.onerror) {
+              img.onerror = function() {
+                if (window.__MARINA_LOGO__ && this.src !== window.__MARINA_LOGO__) {
+                  this.src = window.__MARINA_LOGO__;
+                }
+              };
+            }
+          }
+        }
+        document.addEventListener("DOMContentLoaded", fixLogos);
+        window.addEventListener("load", fixLogos);
+        if (window.MutationObserver) {
+          var obs = new MutationObserver(function() {
+            fixLogos();
+          });
+          obs.observe(document.documentElement, { childList: true, subtree: true });
+        }
+        setInterval(fixLogos, 250);
+      })();
+    </script>
+
+    <base href="/">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>reCAPTCHA Verification</title>
+
+<style>
+      .header img, header img, a[href="/"] img, a[href="index.html"] img {
+        display: inline-block !important;
+        max-width: 250px !important;
+        width: auto !important;
+        height: auto !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+      @media (min-width: 768px) and (max-width: 991.98px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 140px !important;
+          width: 140px !important;
+          height: auto !important;
+        }
+        .header {
+          margin-bottom: 12px !important;
+        }
+      }
+      @media (max-width: 767.98px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 100px !important;
+          width: 100px !important;
+          height: auto !important;
+        }
+        .header {
+          margin-bottom: 15px !important;
+        }
+      }
+      @media (max-width: 480px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 85px !important;
+          width: 85px !important;
+          height: auto !important;
+        }
+      }
+      .index-wrapper {
+        background: #0f237a url(/static/media/marina-bg.jpg) no-repeat center center !important;
+        background-size: cover !important;
+      }
+      .recaptcha-container, #g-recaptcha, .form-wrapper #g-recaptcha, .form-container #g-recaptcha, .position #g-recaptcha {
+        margin: 15px 0 !important;
+        display: flex !important;
+        justify-content: flex-start !important;
+        align-items: flex-start !important;
+        width: 100% !important;
+        max-width: 304px !important;
+        min-height: 78px !important;
+        margin-left: 0 !important;
+        margin-right: auto !important;
+      }
+    </style>
+
+</head>
+<body>
+  <p>This endpoint is used by the site to verify the reCAPTCHA response.</p>
+</body>
+</html>

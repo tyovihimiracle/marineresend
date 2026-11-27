@@ -1,0 +1,5 @@
+# Vercel Ignore File
+server.py
+tests/
+dist/server.cjs
+dist/server.cjs.map

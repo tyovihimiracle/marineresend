@@ -1,0 +1,2858 @@
+/* Chunk 14 MISMO Portal Styles (matched to official MARINA MISMO portal screenshots) */
+.mismo-portal-bg {
+  min-height: 100vh;
+  background: #eceef4;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  color: #34495e;
+}
+.mismo-top-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff !important;
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.mismo-top-user-btn {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #ffffff !important;
+  padding: 4px 8px !important;
+}
+.mismo-profile-name {
+  font-size: 26px;
+  font-weight: 300;
+  line-height: 1.2;
+  color: #2c3e50;
+  letter-spacing: -0.01em;
+}
+.mismo-profile-meta {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #4a5568;
+  line-height: 1.45;
+}
+.mismo-edit-profile-btn {
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  padding: 6px 12px !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+}
+.mismo-top-brand img {
+  height: 28px !important;
+  width: auto !important;
+  max-width: 28px !important;
+}
+.mismo-avatar-wrap {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  flex-shrink: 0;
+  z-index: 2;
+}
+.mismo-avatar-wrap .img-thumbnail {
+  width: 150px !important;
+  height: 150px !important;
+  max-width: 150px !important;
+  object-fit: cover;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #cad0e2;
+  border-radius: 4px;
+}
+.mismo-avatar-placeholder {
+  width: 150px;
+  height: 150px;
+  background: #f2f4f8;
+  border: 1px solid #cad0e2;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c98b0;
+}
+.mismo-camera-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.mismo-select-tx-btn {
+  min-width: 270px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 6px 20px;
+  background-color: #33be25 !important;
+  border-color: #2eb020 !important;
+}
+.mismo-select-tx-btn:hover,
+.mismo-select-tx-btn:focus {
+  background-color: #2ba91e !important;
+  border-color: #26981a !important;
+}
+.mismo-subpills {
+  background: #f8f9fa;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.10);
+  padding: 0 !important;
+  margin-bottom: 9px !important;
+  position: relative;
+  z-index: 3;
+}
+.mismo-subpills .nav-link {
+  color: #007bff;
+  font-size: 12.5px;
+  font-weight: 400;
+  padding: 8px 22px;
+  border-radius: 3px;
+  border-bottom: none;
+  white-space: nowrap;
+}
+.mismo-subpills .nav-link.active {
+  background: #007bff;
+  color: #ffffff;
+  font-weight: 700;
+}
+.mismo-view-card {
+  border: 1px solid #dfdfdf !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+.mismo-view-card .card-body {
+  padding: 24px 20px !important;
+}
+.mismo-section-heading {
+  color: #00a062;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 52px;
+  margin-bottom: 20px;
+}
+.mismo-card-title {
+  color: #00a062;
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  margin-bottom: 0;
+}
+.mismo-info-table {
+  margin-bottom: 0;
+}
+.mismo-info-table.table-striped tbody tr:nth-of-type(odd) {
+  background-color: #f2f2f2;
+}
+.mismo-info-table.table-striped tbody tr:nth-of-type(even) {
+  background-color: #ffffff;
+}
+.mismo-info-table td {
+  border-top: 1px solid #dee2e6 !important;
+  border-bottom: 1px solid #dee2e6 !important;
+  padding: 6px 8px !important;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+.mismo-info-table td:first-child {
+  width: 25.5%;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2c3e50;
+}
+.mismo-info-table td:last-child {
+  font-size: 12.5px;
+  font-weight: 400;
+  text-transform: uppercase;
+  color: #344054;
+}
+.mismo-info-table td.mismo-preserve-case {
+  text-transform: none !important;
+}
+
+/* Official Screenshot 9 Blue Top-Right User Dropdown */
+.mismo-user-dropdown {
+  position: relative;
+}
+.mismo-user-dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 2px;
+  min-width: 175px;
+  background: #007bff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  z-index: 1050;
+}
+.mismo-user-dropdown-menu a,
+.mismo-user-dropdown-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 14px;
+  font-size: 13px;
+  color: #ffffff !important;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+}
+.mismo-user-dropdown-menu a:hover,
+.mismo-user-dropdown-menu button:hover {
+  background: #0069d9;
+  text-decoration: none;
+}
+
+/* Search & Action Toolbars */
+.mismo-search-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mismo-search-group {
+  display: inline-flex;
+  align-items: stretch;
+}
+.mismo-search-group input {
+  height: 30px;
+  font-size: 12.5px;
+  border: 1px solid #ced4da;
+  border-right: none;
+  border-radius: 3px 0 0 3px;
+  padding: 4px 10px;
+  min-width: 150px;
+}
+.mismo-search-group .mismo-btn-search {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mismo-search-group .mismo-btn-refresh {
+  height: 30px;
+  padding: 0 9px;
+  background: #f8f9fa;
+  border: 1px solid #ced4da;
+  border-left: none;
+  border-radius: 0 3px 3px 0;
+  color: #495057;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Empty State Circle ("No Record Found") */
+.mismo-empty-state {
+  padding: 48px 16px;
+  text-align: center;
+  color: #adb5bd;
+}
+.mismo-empty-circle {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #eceff4;
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mismo-empty-state p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #9aa5b8;
+}
+
+/* Pagination (|< < 1 > >|) */
+.mismo-pager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: 12px;
+}
+.mismo-pager button {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  border: 1px solid #dee2e6;
+  background: #f8f9fa;
+  color: #6c757d;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.mismo-pager button.active {
+  background: #ffffff;
+  color: #212529;
+  font-weight: 700;
+}
+
+/* Certificates Table Header & Filter Pills */
+.mismo-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.mismo-status-pills button {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 3px;
+  border: none;
+  background: transparent;
+  color: #2c3e50;
+  cursor: pointer;
+}
+.mismo-status-pills button.active {
+  background: #007bff;
+  color: #ffffff;
+  font-weight: 700;
+}
+.mismo-compact-thead th {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #2c3e50;
+  border-top: none !important;
+  border-bottom: 1px solid #dee2e6 !important;
+  padding: 8px 6px !important;
+  white-space: nowrap;
+}
+
+/* Training & Assessment Bordered Container & Single-Line Toggle Buttons */
+.mismo-bordered-table-wrap {
+  border: 1px solid #dee2e6;
+  border-radius: 2px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.mismo-bordered-table-wrap .table-responsive {
+  margin-bottom: 0;
+}
+.mismo-mixed-thead th {
+  background-color: #f8f9fa !important;
+  border-top: none !important;
+  border-bottom: 1px solid #dee2e6 !important;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #2c3e50;
+  text-transform: none;
+  padding: 10px 14px !important;
+  white-space: nowrap;
+}
+.mismo-bordered-table-wrap tbody td {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #344054;
+  padding: 10px 14px !important;
+  vertical-align: middle;
+}
+
+/* Assessment Sub-Tab Toggle Buttons */
+.mismo-assess-btn {
+  padding: 9px 18px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-radius: 3px;
+  border: none;
+  cursor: pointer;
+  line-height: 1.3;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+.mismo-assess-btn.active {
+  background: #007bff;
+  color: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 123, 255, 0.28);
+}
+.mismo-assess-btn.inactive {
+  background: transparent;
+  color: #00a062;
+}
+
+/* Application History Card */
+.mismo-app-card {
+  border: 1px solid #dfe3ec;
+  border-radius: 4px;
+  background: #ffffff;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+.mismo-app-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  margin-top: 12px;
+}
+.mismo-app-kv {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #f0f2f7;
+  font-size: 12px;
+  gap: 10px;
+}
+.mismo-app-kv span:first-child {
+  color: #6c757d;
+}
+.mismo-app-kv span:last-child {
+  color: #212529;
+  text-align: right;
+  font-weight: 500;
+}
+.mismo-app-notice {
+  background: #d8dade;
+  color: #343a40;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 12px;
+  margin-top: 10px;
+  border-radius: 2px;
+}
+
+/* Calendar Grid (SLOT LOCATOR & EXAMINATION SCHEDULES) */
+.mismo-cal-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.mismo-cal-btn-group {
+  display: inline-flex;
+}
+.mismo-cal-btn-group button {
+  background: #ffffff;
+  border: 1px solid #ced4da;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #495057;
+  cursor: pointer;
+}
+.mismo-cal-btn-group button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+.mismo-cal-btn-group button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+.mismo-cal-btn-group button + button {
+  border-left: none;
+}
+.mismo-cal-btn-group button:hover {
+  background: #f1f3f5;
+}
+.mismo-cal-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #ffffff;
+}
+.mismo-cal-table th {
+  border: 1px solid #dee2e6;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 4px;
+  color: #343a40;
+}
+.mismo-cal-table td {
+  border: 1px solid #dee2e6;
+  vertical-align: top;
+  height: 44px;
+  padding: 3px 5px;
+  font-size: 11px;
+  text-align: right;
+}
+.mismo-cal-table td.mismo-cal-off {
+  background: #f4f5f7;
+  color: #adb5bd;
+}
+.mismo-cal-table td.mismo-cal-today {
+  background: #eaf6ff;
+  font-weight: 700;
+}
+.mismo-cal-table td.mismo-cal-clickable {
+  cursor: pointer;
+}
+.mismo-cal-table td.mismo-cal-clickable:hover {
+  background: #e3f2fd;
+}
+.mismo-cal-badge {
+  display: block;
+  text-align: left;
+  margin-top: 2px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #007bff;
+  color: #ffffff;
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mismo-cal-badge-green {
+  background: #28a745;
+}
+
+/* Contact Us Sidebar + Map */
+.mismo-contact-sidebar {
+  background: #ffffff;
+  border: 1px solid #dfe3ec;
+  border-radius: 4px;
+  padding: 16px 14px;
+  font-size: 11.5px;
+  color: #495054;
+}
+.mismo-contact-sidebar h6 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 10px;
+}
+.mismo-contact-item {
+  padding: 10px 0;
+  border-top: 1px solid #eef0f4;
+}
+.mismo-contact-item a {
+  color: #007bff;
+  word-break: break-word;
+}
+
+/* Toast Notification (Screenshot 7 top-right red banner) */
+.mismo-toast-floating {
+  position: fixed;
+  top: 62px;
+  right: 16px;
+  z-index: 2000;
+  min-width: 240px;
+  max-width: 320px;
+  padding: 10px 14px;
+  border-radius: 3px;
+  color: #ffffff;
+  font-size: 12.5px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.mismo-toast-error {
+  background: #d9534f;
+}
+.mismo-toast-success {
+  background: #28a745;
+}
+
+/* Personal Information Edit Form (matched to MARINA MISMO edit profile screenshot) */
+.mismo-edit-card .card-body {
+  padding: 24px 28px !important;
+}
+.mismo-edit-card .form-row {
+  margin-left: -6px;
+  margin-right: -6px;
+}
+.mismo-edit-card .form-row > [class*="col-"] {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.mismo-edit-card .form-group {
+  margin-bottom: 14px !important;
+}
+.mismo-edit-section {
+  color: #00a062;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 24px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mismo-edit-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: #495057;
+  margin-bottom: 5px;
+}
+.mismo-label-hint {
+  font-size: 9.5px;
+  font-weight: 400;
+  color: #6c757d;
+}
+.mismo-cancel-btn {
+  background: #f8f9fa !important;
+  color: #007bff !important;
+  border: 1px solid #e9ecef !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  padding: 6px 14px !important;
+  border-radius: 3px !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none !important;
+}
+.mismo-cancel-btn:hover {
+  background: #e9ecef !important;
+  color: #0056b3 !important;
+}
+.mismo-save-btn {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 6px 14px !important;
+  border-radius: 3px !important;
+  box-shadow: 0 2px 6px rgba(0, 123, 255, 0.3) !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+}
+.mismo-required-badge {
+  display: inline-block;
+  background-color: #ff8000;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+.mismo-edit-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.mismo-edit-photos {
+  width: 150px;
+  flex-shrink: 0;
+  text-align: center;
+}
+.mismo-edit-fields {
+  flex: 1;
+  min-width: 0;
+}
+.mismo-portrait-box {
+  width: 150px;
+  height: 150px;
+  border: 1px solid #d5dbe6;
+  border-radius: 3px;
+  padding: 4px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.mismo-portrait-box-inner {
+  width: 100%;
+  height: 100%;
+  background: #e5e8ec;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.mismo-portrait-box-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mismo-edit-photos .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 112px;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 6px 14px !important;
+  margin-top: 8px !important;
+  box-shadow: 0 2px 5px rgba(0, 123, 255, 0.25);
+}
+.mismo-edit-input {
+  height: 36px !important;
+  font-size: 12.5px !important;
+  color: #212529 !important;
+  border: 1px solid #ced4da !important;
+  border-radius: 3px !important;
+  padding: 6px 10px !important;
+  background-color: #ffffff !important;
+}
+.mismo-edit-input[readonly],
+.mismo-edit-input:disabled {
+  background-color: #e9ecef !important;
+  color: #495057 !important;
+}
+.mismo-rs-wrap {
+  position: relative;
+}
+.mismo-rs-control {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  background: #ffffff;
+  border: 1px solid #ced4da;
+  border-radius: 3px;
+  padding: 0 8px 0 10px;
+  cursor: pointer;
+}
+.mismo-rs-control:focus-within {
+  border-color: #80bdff;
+  box-shadow: 0 0 0 0.15rem rgba(0, 123, 255, 0.2);
+}
+.mismo-rs-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: #212529;
+  padding: 0;
+  width: 100%;
+}
+.mismo-rs-input::placeholder {
+  color: #8c95a0;
+}
+.mismo-rs-clear {
+  border: none;
+  background: transparent;
+  color: #adb5bd;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.mismo-rs-clear:hover {
+  color: #495057;
+}
+.mismo-rs-sep {
+  width: 1px;
+  height: 18px;
+  background: #dee2e6;
+  margin: 0 5px;
+}
+.mismo-rs-caret {
+  border: none;
+  background: transparent;
+  color: #adb5bd;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.mismo-rs-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin-top: 2px;
+  max-height: 190px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #ced4da;
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  z-index: 1040;
+}
+.mismo-rs-option {
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: #212529;
+  cursor: pointer;
+}
+.mismo-rs-option:hover,
+.mismo-rs-option.active {
+  background: #deebff;
+  color: #0056b3;
+}
+
+@media (min-width: 992px) {
+  .mismo-portal-bg .container {
+    max-width: min(94vw, 1140px) !important;
+    width: 100%;
+  }
+  .mismo-portal-bg .container.adm-portal-wide {
+    max-width: min(96vw, 1340px) !important;
+  }
+  .mismo-portal-bg .profile-wrapper > .p-3.p-md-4 {
+    padding: 16px 18px !important;
+  }
+  .mismo-portal-bg .profile-head-nav {
+    padding-left: 185px !important;
+    flex-wrap: nowrap;
+  }
+  .mismo-portal-bg .profile-head-nav .nav-link {
+    font-size: 12.5px;
+    padding: 14px 18px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .mismo-portal-bg .profile-head-nav .nav-link.active {
+    border-bottom: 2px solid #007bff;
+  }
+  .mismo-subpills {
+    margin-left: -6px;
+    margin-right: -6px;
+  }
+  .mismo-subpills .nav {
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .mismo-portal-bg .profile-head-nav .nav-link {
+    font-size: 11.5px;
+    padding: 14px 12px;
+  }
+  .mismo-subpills .nav-link {
+    font-size: 11.5px;
+    padding: 7px 10px;
+  }
+  .mismo-select-tx-btn {
+    min-width: 220px;
+    padding: 6px 14px;
+  }
+  .adm-sidebar {
+    width: 210px;
+  }
+  .adm-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-col-span-2,
+  .adm-col-span-3 {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .mismo-portal-bg {
+    overflow-x: hidden;
+  }
+  .mismo-portal-bg .container,
+  .mismo-portal-bg .container.adm-portal-wide {
+    max-width: 96vw !important;
+    width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .mismo-portal-bg .profile-wrapper > .p-3.p-md-4 {
+    padding: 16px !important;
+  }
+  .mismo-avatar-wrap,
+  .mismo-avatar-wrap .img-thumbnail,
+  .mismo-avatar-placeholder {
+    width: 120px !important;
+    height: 120px !important;
+    max-width: 120px !important;
+  }
+  .profile-thumbnail {
+    margin-bottom: 0 !important;
+  }
+  .mismo-profile-name {
+    font-size: 22px;
+  }
+  .mismo-select-tx-btn {
+    min-width: 205px;
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+  .mismo-portal-bg .profile-head-nav {
+    padding-left: 0 !important;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .mismo-portal-bg .profile-head-nav .nav-link {
+    font-size: 12px;
+    padding: 11px 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .mismo-portal-bg .profile-head-nav .nav-link.active {
+    border-bottom: 2px solid #007bff;
+  }
+  .mismo-subpills {
+    padding: 6px !important;
+  }
+  .mismo-subpills .nav {
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+  }
+  .mismo-subpills .nav-link {
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+  .mismo-view-card .card-body {
+    padding: 18px 16px !important;
+  }
+  .mismo-edit-card .card-body {
+    padding: 18px 20px !important;
+  }
+  .mismo-edit-layout {
+    gap: 18px;
+  }
+  .mismo-edit-photos {
+    width: 132px;
+  }
+  .mismo-portrait-box {
+    width: 132px;
+    height: 132px;
+  }
+  .mismo-info-table td:first-child {
+    width: 34%;
+  }
+  .mismo-app-grid {
+    grid-template-columns: 1fr;
+  }
+  .mismo-cal-table th,
+  .mismo-cal-table td {
+    font-size: 10.5px;
+    padding: 4px 3px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .mismo-portal-bg {
+    overflow-x: hidden;
+  }
+  .mismo-avatar-wrap,
+  .mismo-avatar-wrap .img-thumbnail,
+  .mismo-avatar-placeholder {
+    width: 110px !important;
+    height: 110px !important;
+    max-width: 110px !important;
+  }
+  .profile-thumbnail {
+    margin-bottom: 0 !important;
+  }
+  .mismo-select-tx-btn {
+    min-width: auto;
+    height: auto;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .mismo-subpills {
+    padding: 6px !important;
+  }
+  .mismo-subpills .nav-link {
+    font-size: 11.5px;
+    padding: 5px 9px;
+  }
+  .mismo-view-card .card-body {
+    padding: 16px 14px !important;
+  }
+  .mismo-edit-card .card-body {
+    padding: 16px !important;
+  }
+  .mismo-edit-layout {
+    flex-direction: column;
+  }
+  .mismo-edit-photos {
+    display: flex;
+    gap: 16px;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .profile-head-nav {
+    padding-left: 0 !important;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .profile-head-nav .nav-link {
+    font-size: 11px;
+    padding: 8px 8px;
+  }
+  .mismo-info-table td:first-child {
+    width: 40%;
+  }
+  .mismo-app-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Attach Document Modal (matched to reference modal screenshot) */
+.mismo-doc-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1050;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 32px;
+  overflow-y: auto;
+}
+.mismo-doc-modal-dialog {
+  width: calc(100% - 24px);
+  max-width: 500px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 5px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  margin-bottom: 32px;
+}
+.mismo-doc-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e9ecef;
+}
+.mismo-doc-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #344054;
+}
+.mismo-doc-modal-close {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  color: #6c757d;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.mismo-doc-modal-close:hover {
+  color: #212529;
+}
+.mismo-doc-modal-body {
+  padding: 18px 20px 10px;
+}
+.mismo-doc-modal-body label {
+  font-size: 13px;
+  font-weight: 400;
+  color: #495057;
+  margin-bottom: 6px;
+}
+.mismo-doc-modal-body .form-control {
+  font-size: 13px;
+  color: #212529;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+}
+.mismo-doc-modal-attach-btn {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  padding: 7px 14px !important;
+  border-radius: 4px !important;
+  box-shadow: 0 2px 6px rgba(0, 123, 255, 0.35);
+}
+.mismo-doc-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px 18px;
+}
+.mismo-doc-modal-save-btn {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  padding: 7px 16px !important;
+  border-radius: 4px !important;
+  box-shadow: 0 2px 5px rgba(0, 123, 255, 0.28);
+}
+.mismo-doc-modal-close-btn {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  padding: 7px 16px !important;
+  border-radius: 4px !important;
+  background-color: #f8f9fa !important;
+  color: #007bff !important;
+  border: 1px solid #e2e6ea !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+.mismo-doc-modal-close-btn:hover {
+  background-color: #e9ecef !important;
+  color: #0056b3 !important;
+}
+
+/* ============================================================================
+   MISMO ADMIN CONSOLE (Enterprise SaaS Workspace)
+   ============================================================================ */
+.adm-portal-wide {
+  max-width: min(94vw, 1340px) !important;
+}
+.adm-shell {
+  display: flex;
+  min-height: calc(100vh - 76px);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #0f172a;
+}
+.adm-sidebar {
+  width: 244px;
+  flex-shrink: 0;
+  background: #f8fafc;
+  border-right: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.adm-sidebar-head {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.adm-sidebar-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+.adm-sidebar-badge svg {
+  color: #007bff;
+}
+.adm-sidebar-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-nav {
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+.adm-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #475569;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.adm-nav-item:hover {
+  background: #eef2f7;
+  color: #0f172a;
+}
+.adm-nav-item.active {
+  background: #ffffff;
+  color: #0066cc;
+  font-weight: 600;
+  border-color: #dbe3ee;
+}
+.adm-sidebar-foot {
+  padding: 12px 10px;
+  border-top: 1px solid #e2e8f0;
+}
+.adm-nav-portal {
+  color: #0066cc;
+  font-weight: 600;
+}
+.adm-main {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+.adm-topbar {
+  padding: 18px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #ffffff;
+}
+.adm-breadcrumb {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+.adm-title {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+.adm-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-content {
+  padding: 20px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* KPI Strip */
+.adm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.adm-kpi-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 16px 18px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.adm-kpi-card:hover {
+  border-color: #93c5fd;
+  background: #fafcff;
+}
+.adm-kpi-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+.adm-kpi-val {
+  margin-top: 6px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.adm-kpi-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.adm-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.adm-panel {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.adm-panel-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.adm-panel-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.adm-link-btn {
+  border: none;
+  background: transparent;
+  color: #0066cc;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+.adm-link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Toolbar & Controls */
+.adm-toolbar {
+  padding: 14px 18px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #fafbfc;
+}
+.adm-searchbox {
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  padding: 0 12px;
+  height: 36px;
+  color: #64748b;
+}
+.adm-searchbox input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: #0f172a;
+}
+.adm-seg {
+  display: inline-flex;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.adm-seg button {
+  border: none;
+  border-right: 1px solid #e2e8f0;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+.adm-seg button:last-child {
+  border-right: none;
+}
+.adm-seg button.active {
+  background: #007bff;
+  color: #ffffff;
+}
+
+/* Tables */
+.adm-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.adm-table th {
+  text-align: left;
+  padding: 10px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.adm-table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  color: #334155;
+}
+.adm-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.adm-table tbody tr:hover {
+  background: #f8fafc;
+}
+.adm-ta-r {
+  text-align: right !important;
+}
+.adm-cell-strong {
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.3;
+}
+.adm-cell-muted {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.35;
+}
+.adm-mono {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+.adm-user-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.adm-avatar-sm {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  flex-shrink: 0;
+}
+.adm-avatar-init {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.adm-status-ok {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #16a34a;
+  letter-spacing: 0.02em;
+}
+.adm-status-warn {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #d97706;
+  letter-spacing: 0.02em;
+}
+.adm-status-err {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #dc2626;
+  letter-spacing: 0.02em;
+}
+.adm-actions-cell {
+  white-space: nowrap;
+}
+.adm-actions-cell > button + button {
+  margin-left: 6px;
+}
+
+/* Buttons */
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.adm-btn-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.adm-btn-primary {
+  background: #007bff;
+  border-color: #007bff;
+  color: #ffffff !important;
+}
+.adm-btn-primary:hover {
+  background: #0062cc;
+  border-color: #0062cc;
+}
+.adm-btn-ghost {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155 !important;
+}
+.adm-btn-ghost:hover {
+  background: #f1f5f9;
+  color: #0f172a !important;
+}
+.adm-btn-danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff !important;
+}
+.adm-btn-danger:hover {
+  background: #b91c1c;
+}
+.adm-btn-danger-ghost {
+  background: #ffffff;
+  border-color: #fecaca;
+  color: #dc2626 !important;
+}
+.adm-btn-danger-ghost:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+/* Inspector */
+.adm-inspector-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.adm-inspector-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.adm-inspector-tabs button {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+.adm-inspector-tabs button.active {
+  background: #007bff;
+  border-color: #007bff;
+  color: #ffffff;
+}
+.adm-row-editing td {
+  background: #eff6ff !important;
+}
+.adm-user-banner {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: #fafcff;
+}
+.adm-user-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.adm-avatar-lg {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+}
+.adm-avatar-lg-init {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.adm-banner-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.adm-banner-meta {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+.adm-user-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Forms */
+.adm-form-panel {
+  padding-bottom: 20px;
+}
+.adm-form-sec-title {
+  padding: 18px 20px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #00a062;
+}
+.adm-grid-4 {
+  padding: 4px 20px 8px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.adm-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.adm-col-span-2 {
+  grid-column: span 2;
+}
+.adm-col-span-3 {
+  grid-column: span 3;
+}
+.adm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.adm-label {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+}
+.adm-req {
+  color: #dc2626;
+  margin-left: 3px;
+}
+.adm-input {
+  width: 100%;
+  height: 34px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  box-sizing: border-box;
+}
+.adm-input:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.14);
+}
+.adm-textarea {
+  height: auto;
+  min-height: 68px;
+  resize: vertical;
+}
+.adm-inline-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-file-lbl {
+  margin: 0;
+  flex-shrink: 0;
+}
+.adm-form-footer {
+  padding: 16px 20px 0;
+  border-top: 1px solid #e2e8f0;
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Records Sub-Split */
+.adm-records-split {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.adm-records-nav-panel {
+  padding: 8px;
+}
+.adm-record-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.adm-record-pills button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 11px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #475569;
+  cursor: pointer;
+}
+.adm-record-pills button:hover {
+  background: #f1f5f9;
+}
+.adm-record-pills button.active {
+  background: #eff6ff;
+  color: #0066cc;
+  font-weight: 700;
+}
+.adm-subform {
+  padding-top: 12px;
+}
+.adm-subform-actions {
+  padding: 10px 20px 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Empty & Loading */
+.adm-loading,
+.adm-empty {
+  padding: 46px 20px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.adm-empty h5 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: #0f172a;
+}
+.adm-empty p {
+  margin: 0;
+}
+.adm-forbidden {
+  min-height: 360px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Modals */
+.adm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  z-index: 1200;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 28px 14px;
+  overflow-y: auto;
+}
+.adm-modal-dialog {
+  width: 100%;
+  max-width: 540px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+}
+.adm-modal-lg {
+  max-width: 820px;
+}
+.adm-modal-sm {
+  max-width: 430px;
+}
+.adm-modal-head {
+  padding: 15px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.adm-modal-head h4 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.adm-modal-x {
+  border: none;
+  background: transparent;
+  font-size: 21px;
+  line-height: 1;
+  color: #64748b;
+  cursor: pointer;
+}
+.adm-modal-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adm-modal-foot {
+  padding: 13px 20px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.adm-target-note {
+  font-size: 12.5px;
+  color: #334155;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+}
+.adm-preview-img {
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+}
+.adm-preview-box {
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #f8fafc;
+  text-align: center;
+  font-size: 13px;
+  color: #475569;
+}
+.adm-confirm-text {
+  margin: 0;
+  font-size: 13.5px;
+  color: #334155;
+  line-height: 1.5;
+}
+
+@media (max-width: 991.98px) {
+  .adm-shell {
+    flex-direction: column;
+    min-height: auto;
+  }
+  .adm-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .adm-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    overflow-x: auto;
+    padding: 8px 10px;
+  }
+  .adm-nav-item {
+    width: auto;
+    white-space: nowrap;
+  }
+  .adm-topbar {
+    padding: 14px 16px;
+  }
+  .adm-content {
+    padding: 16px;
+  }
+  .adm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-split-grid,
+  .adm-records-split {
+    grid-template-columns: 1fr;
+  }
+  .adm-record-pills {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .adm-grid-4,
+  .adm-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-col-span-2,
+  .adm-col-span-3 {
+    grid-column: span 2;
+  }
+  .adm-modal-lg {
+    max-width: 94vw;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .adm-kpi-grid,
+  .adm-grid-4,
+  .adm-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .adm-col-span-2,
+  .adm-col-span-3 {
+    grid-column: span 1;
+  }
+}
+
+/* ============================================================================
+   SCREENSHOTS 1-5 EXACT LAYOUTS (Certificates, Medical, Vaccine, Exam Calendar)
+   ============================================================================ */
+
+/* Image 1: Certificates table spacing & header line */
+.mismo-cert-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  color: #212529;
+  text-transform: uppercase;
+  border-top: none !important;
+  border-bottom: 1px solid #dee2e6 !important;
+  padding: 9px 10px !important;
+  white-space: nowrap;
+}
+.mismo-cert-table tbody td {
+  font-size: 12px;
+  color: #2c3e50;
+  padding: 9px 10px !important;
+  vertical-align: middle;
+}
+.mismo-cert-empty-row td {
+  height: 22px;
+  border: none !important;
+  background: transparent !important;
+}
+
+/* Image 2: Medical Records 8-column gray header strip */
+.mismo-medical-table {
+  margin-bottom: 0;
+}
+.mismo-medical-thead th {
+  background-color: #f8f9fa !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  font-size: 11px;
+  font-weight: 700;
+  color: #2c3e50;
+  text-transform: uppercase;
+  padding: 11px 10px !important;
+  white-space: nowrap;
+}
+.mismo-medical-thead th:first-child {
+  border-top-left-radius: 3px;
+  border-bottom-left-radius: 3px;
+}
+.mismo-medical-thead th:last-child {
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+}
+.mismo-medical-table tbody td {
+  font-size: 12px;
+  color: #2c3e50;
+  padding: 10px !important;
+  vertical-align: middle;
+}
+
+/* Image 3: Vaccine Record bordered summary card */
+.mismo-vac-card {
+  border: 1px solid #e2e6ea;
+  border-radius: 4px;
+  background: #ffffff;
+  padding: 20px 26px;
+  margin-top: 16px;
+}
+.mismo-vac-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 36px;
+}
+.mismo-vac-row {
+  display: flex;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mismo-vac-label {
+  width: 155px;
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #2c3e50;
+}
+.mismo-vac-colon {
+  width: 18px;
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #2c3e50;
+  text-align: center;
+}
+.mismo-vac-val {
+  font-weight: 700;
+  color: #007bff;
+  word-break: break-word;
+}
+.mismo-vac-spacer {
+  display: block;
+}
+
+/* Image 4 & Image 2: Update Vaccination Record Modal */
+.mismo-vac-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #495057;
+}
+.mismo-vac-check-row input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #007bff;
+}
+.mismo-vac-check-row label {
+  margin: 0 !important;
+  cursor: pointer;
+  font-size: 13px;
+  color: #495057;
+}
+.mismo-vac-input-group {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+.mismo-vac-input-addon {
+  width: 38px;
+  flex-shrink: 0;
+  background: #f1f3f5;
+  border: 1px solid #ced4da;
+  border-right: none;
+  border-radius: 4px 0 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #adb5bd;
+  padding: 0;
+  cursor: default;
+}
+.mismo-vac-input-addon.is-active {
+  color: #007bff;
+  cursor: pointer;
+}
+.mismo-vac-input-addon.is-active:hover {
+  background: #e9ecef;
+}
+.mismo-vac-picker-hidden {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.mismo-vac-date-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #495057;
+  background-color: #ffffff;
+  border: 1px solid #ced4da;
+  border-radius: 0 4px 4px 0;
+  outline: none;
+}
+.mismo-vac-date-input:disabled {
+  background-color: #dee2e6;
+  color: #495057;
+  cursor: not-allowed;
+}
+.mismo-vac-date-input:focus:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #80bdff;
+}
+.mismo-vac-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.mismo-vac-select {
+  width: 100%;
+  height: 38px !important;
+  font-size: 13px !important;
+  color: #344054 !important;
+  background-color: #ffffff !important;
+  border: 1px solid #ced4da !important;
+  border-radius: 4px !important;
+  padding-right: 52px !important;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  cursor: pointer;
+}
+.mismo-vac-select-clear {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #6c757d;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mismo-vac-select-clear:hover {
+  color: #212529;
+}
+.mismo-vac-select-arrow {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #495057;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Image 5: Examination Schedules Full Calendar */
+.mismo-exam-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.mismo-exam-month-title {
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #344054;
+}
+.mismo-exam-cal-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.mismo-exam-cal-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #ffffff;
+}
+.mismo-exam-cal-table th {
+  border: 1px solid #dee2e6;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 4px;
+  color: #212529;
+  background: #ffffff;
+}
+.mismo-exam-cal-table td {
+  border: 1px solid #dee2e6;
+  vertical-align: top;
+  height: 110px;
+  padding: 3px 4px 4px;
+  font-size: 11px;
+  text-align: left;
+  background: #ffffff;
+}
+.mismo-exam-cal-table td.mismo-cal-off {
+  background: #e9ecef;
+  color: #6c757d;
+}
+.mismo-exam-cal-table td.mismo-cal-today {
+  background: #eaf6ff;
+}
+.mismo-exam-day-num {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 500;
+  color: #344054;
+  margin-bottom: 3px;
+  line-height: 1.2;
+}
+.mismo-exam-ev {
+  display: block;
+  width: 100%;
+  border-radius: 3px;
+  padding: 5px 6px;
+  text-align: center;
+  color: #ffffff;
+  background: #a52222;
+  font-size: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+  border: none;
+  transition: filter 0.12s ease;
+}
+.mismo-exam-ev:hover {
+  filter: brightness(0.94);
+}
+.mismo-exam-ev-iloilo {
+  background: #a52222;
+  color: #ffffff;
+}
+.mismo-exam-ev-manila {
+  background: #2c6db2;
+  color: #ffffff;
+}
+.mismo-exam-ev-davao {
+  background: #dbd74b;
+  color: #1e293b;
+}
+.mismo-exam-ev-cebu {
+  background: #0a800a;
+  color: #ffffff;
+}
+.mismo-exam-more {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #007bff;
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+  text-align: left;
+}
+.mismo-exam-more:hover {
+  text-decoration: underline;
+}
+
+/* Documents Card Grid (Uploaded Document Thumbnail View) */
+.mismo-docs-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 4px;
+}
+.mismo-doc-card {
+  width: 210px;
+  border: 1px solid #dee2e6;
+  border-radius: 3px;
+  background: #ffffff;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+}
+.mismo-doc-thumb-box {
+  position: relative;
+  width: 100%;
+  height: 158px;
+  background: #f8f9fa;
+  border: 1px solid #f1f3f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
+  margin-bottom: 10px;
+}
+.mismo-doc-thumb-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.mismo-doc-thumb-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  color: #6c757d;
+  padding: 8px;
+}
+.mismo-doc-thumb-placeholder span {
+  font-size: 11px;
+  font-weight: 600;
+  word-break: break-word;
+  max-width: 150px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mismo-doc-card-actions {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.mismo-doc-act-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.mismo-doc-act-view {
+  background: #007bff;
+}
+.mismo-doc-act-view:hover {
+  background: #0069d9;
+}
+.mismo-doc-act-edit {
+  background: #28a745;
+}
+.mismo-doc-act-edit:hover {
+  background: #218838;
+}
+.mismo-doc-act-del {
+  background: #dc3545;
+}
+.mismo-doc-act-del:hover {
+  background: #c82333;
+}
+.mismo-doc-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #212529;
+  line-height: 1.3;
+  margin: 0 0 2px;
+  word-break: break-word;
+}
+.mismo-doc-card-desc {
+  font-size: 12px;
+  color: #6c757d;
+  line-height: 1.35;
+  margin: 0;
+  word-break: break-word;
+}
+.mismo-doc-preview-img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  border: 1px solid #dee2e6;
+  border-radius: 3px;
+}
+
+/* Admin venue badges */
+.adm-venue-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.adm-venue-iloilo { background: #a52222; color: #ffffff; }
+.adm-venue-manila { background: #2c6db2; color: #ffffff; }
+.adm-venue-davao { background: #dbd74b; color: #1e293b; }
+.adm-venue-cebu { background: #0a800a; color: #ffffff; }
+
+@media (max-width: 991.98px) {
+  .mismo-vac-card {
+    padding: 16px 18px;
+  }
+  .mismo-vac-grid {
+    gap: 12px 20px;
+  }
+  .mismo-vac-label {
+    width: 135px;
+  }
+  .mismo-exam-cal-table td {
+    height: 98px;
+  }
+  .mismo-doc-card {
+    width: calc(33.333% - 11px);
+    min-width: 180px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .mismo-vac-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .mismo-vac-spacer {
+    display: none;
+  }
+  .mismo-vac-label {
+    width: 138px;
+    font-size: 12.5px;
+  }
+  .mismo-exam-toolbar {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .mismo-exam-toolbar > div:first-child {
+    justify-self: center;
+  }
+  .mismo-doc-card {
+    width: calc(50% - 8px);
+    min-width: 150px;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .mismo-doc-card {
+    width: 100%;
+  }
+}
+
+/* ============================================================================
+   10-COLUMN SERVICE RECORDS TABLE & SELECT TRANSACTION MODAL (IMAGES 1-5)
+   ============================================================================ */
+
+.mismo-srv-table {
+  margin-bottom: 0;
+}
+.mismo-srv-thead th {
+  background-color: #f8f9fa !important;
+  border-top: none !important;
+  border-bottom: 1px solid #dee2e6 !important;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #2c3e50;
+  text-transform: uppercase;
+  padding: 10px 8px !important;
+  white-space: nowrap;
+}
+.mismo-srv-table tbody td {
+  font-size: 11.5px;
+  color: #2c3e50;
+  padding: 9px 8px !important;
+  vertical-align: middle;
+}
+
+/* Select Transaction Modal Overlay */
+.mismo-stx-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 2050;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 28px 14px;
+  overflow-y: auto;
+}
+.mismo-stx-dialog {
+  width: 100%;
+  max-width: 730px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  margin: auto 0;
+}
+.mismo-stx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #dee2e6;
+  background: #ffffff;
+}
+.mismo-stx-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: #212529;
+}
+.mismo-stx-close {
+  border: none;
+  background: transparent;
+  color: #6c757d;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.mismo-stx-close:hover {
+  color: #212529;
+}
+.mismo-stx-body {
+  padding: 18px 20px 14px;
+}
+
+/* 4 Top Icon Tabs */
+.mismo-stx-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #eceff3;
+  border-bottom: none;
+  background: #ffffff;
+}
+.mismo-stx-tab {
+  border: none;
+  border-right: 1px solid #eceff3;
+  background: #ffffff;
+  padding: 14px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  text-align: center;
+  color: #007bff;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.mismo-stx-tab:last-child {
+  border-right: none;
+}
+.mismo-stx-tab:hover:not(.active) {
+  background: #f5f9ff;
+}
+.mismo-stx-tab.active {
+  background: #007bff;
+  color: #ffffff;
+}
+.mismo-stx-tab-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.mismo-stx-tab-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+.mismo-stx-tab-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+
+/* Blue Bordered Content Box */
+.mismo-stx-box {
+  border: 1.5px solid #007bff;
+  padding: 18px 20px 22px;
+  background: #ffffff;
+  min-height: 230px;
+}
+.mismo-stx-sec-title {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #212529;
+}
+.mismo-stx-mode-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+.mismo-stx-single-mode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 170px;
+  height: 36px;
+  background: #007bff;
+  color: #ffffff;
+  border: 1px solid #007bff;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.mismo-stx-mode-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-width: 440px;
+  border: 1px solid #dee2e6;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.mismo-stx-mode-btn {
+  border: none;
+  border-right: 1px solid #dee2e6;
+  background: #ffffff;
+  color: #007bff;
+  font-size: 11px;
+  font-weight: 600;
+  height: 36px;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+}
+.mismo-stx-mode-btn:last-child {
+  border-right: none;
+}
+.mismo-stx-mode-btn.active {
+  background: #007bff;
+  color: #ffffff;
+}
+
+.mismo-stx-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 28px;
+  align-items: start;
+}
+.mismo-stx-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mismo-stx-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #6c757d;
+  cursor: pointer;
+  margin: 0;
+  user-select: none;
+}
+.mismo-stx-check-item input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #007bff;
+  cursor: pointer;
+}
+.mismo-stx-check-item span {
+  line-height: 1.3;
+}
+.mismo-stx-check-item input:checked + span {
+  color: #212529;
+  font-weight: 500;
+}
+
+.mismo-stx-field-lbl {
+  display: block;
+  font-size: 11px;
+  color: #6c757d;
+  margin-bottom: 5px;
+}
+.mismo-stx-divider {
+  border: none;
+  border-top: 1px solid #e9ecef;
+  margin: 18px 0 12px;
+}
+.mismo-stx-qual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  padding-top: 2px;
+}
+.mismo-stx-qual-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: #344054;
+  text-align: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e9ecef;
+  margin-bottom: 8px;
+  letter-spacing: 0.02em;
+}
+.mismo-stx-qual-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  color: #495057;
+  line-height: 1.55;
+}
+
+/* Certification Accordion Cards */
+.mismo-stx-cert-card {
+  border: 1px solid #e2e6ea;
+  border-radius: 3px;
+  margin-bottom: 14px;
+  background: #ffffff;
+}
+.mismo-stx-cert-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #fafbfc;
+  border-bottom: 1px solid #eef0f3;
+}
+.mismo-stx-cert-toggle {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #007bff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.mismo-stx-cert-del {
+  background: #eb6b75;
+  border: 1px solid #eb6b75;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.mismo-stx-cert-del:hover {
+  background: #dc3545;
+  border-color: #dc3545;
+}
+.mismo-stx-cert-body {
+  padding: 14px 16px 16px;
+}
+.mismo-stx-add-cert {
+  width: 100%;
+  height: 36px;
+  border: 1px solid #dee2e6;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #007bff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mismo-stx-add-cert:hover {
+  background: #f5f9ff;
+  border-color: #b6d4fe;
+}
+
+/* Declaration & Modal Footer */
+.mismo-stx-decl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: #6c757d;
+  line-height: 1.45;
+}
+.mismo-stx-decl-row input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  accent-color: #007bff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.mismo-stx-decl-row label {
+  margin: 0 !important;
+  cursor: pointer;
+  color: #6c757d;
+}
+.mismo-stx-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px 18px;
+  background: #ffffff;
+}
+.mismo-stx-btn-proceed {
+  background: #007bff !important;
+  border-color: #007bff !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  padding: 6px 16px !important;
+  border-radius: 4px !important;
+}
+.mismo-stx-btn-proceed:disabled {
+  background: #74b4fb !important;
+  border-color: #74b4fb !important;
+  opacity: 0.9 !important;
+  cursor: not-allowed;
+}
+.mismo-stx-btn-close {
+  background: #e9ecef !important;
+  border-color: #dee2e6 !important;
+  color: #007bff !important;
+  font-size: 12.5px !important;
+  padding: 6px 14px !important;
+  border-radius: 4px !important;
+}
+
+@media (max-width: 767.98px) {
+  .mismo-stx-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mismo-stx-tab {
+    border-bottom: 1px solid #eceff3;
+  }
+  .mismo-stx-split,
+  .mismo-stx-qual-grid {
+    grid-template-columns: 1fr;
+  }
+  .mismo-stx-box {
+    padding: 14px;
+  }
+}
+
+
+
+
+
+
+
+
+
+

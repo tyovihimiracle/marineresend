@@ -1,0 +1,2343 @@
+(function () {
+  "use strict";
+
+  function createIcon(paths, size, color) {
+    var React = window.__MARINA_REACT__;
+    if (!React) return null;
+    var dim = size || 16;
+    return React.createElement(
+      "svg",
+      {
+        width: dim,
+        height: dim,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: color || "currentColor",
+        strokeWidth: "2",
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        style: { flexShrink: 0, display: "inline-block", verticalAlign: "middle" }
+      },
+      paths.map(function (d, idx) {
+        return React.createElement("path", { key: idx, d: d });
+      })
+    );
+  }
+
+  var ICONS = {
+    overview: function (s) { return createIcon(["M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M9 22V12h6v10"], s); },
+    users: function (s) { return createIcon(["M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M23 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"], s); },
+    certs: function (s) { return createIcon(["M12 15l-3 5-1-3-3 1 2-5", "M12 15l3 5 1-3 3 1-2-5", "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"], s); },
+    docs: function (s) { return createIcon(["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M16 13H8", "M16 17H8", "M10 9H8"], s); },
+    plus: function (s) { return createIcon(["M12 5v14", "M5 12h14"], s); },
+    search: function (s) { return createIcon(["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.35-4.35"], s); },
+    back: function (s) { return createIcon(["M19 12H5", "M12 19l-7-7 7-7"], s); },
+    edit: function (s) { return createIcon(["M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7", "M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"], s); },
+    trash: function (s) { return createIcon(["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"], s); },
+    upload: function (s) { return createIcon(["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"], s); },
+    check: function (s) { return createIcon(["M20 6L9 17l-5-5"], s); },
+    eye: function (s) { return createIcon(["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"], s); },
+    download: function (s) { return createIcon(["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"], s); },
+    shield: function (s) { return createIcon(["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"], s); },
+    refresh: function (s) { return createIcon(["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"], s); },
+    calendar: function (s) { return createIcon(["M3 4h18v18H3z", "M16 2v4", "M8 2v4", "M3 10h18"], s); },
+    mail: function (s) { return createIcon(["M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z", "M22 6l-10 7L2 6"], s); }
+  };
+
+  function fmtDate(val) {
+    if (!val) return "-";
+    var s = String(val).trim();
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    if (m) return m[1] + "-" + m[2] + "-" + m[3];
+    return s;
+  }
+
+  function formatInitials(u) {
+    var f = (u.first_name || "").trim()[0] || "";
+    var l = (u.last_name || "").trim()[0] || "";
+    var pair = (f + l).toUpperCase();
+    return pair || ((u.email || "U")[0] || "U").toUpperCase();
+  }
+
+  function fullNameOf(u) {
+    if (!u) return "-";
+    return u.name || [u.first_name, u.middle_name, u.last_name, u.suffix].filter(Boolean).join(" ").trim() || u.email || "-";
+  }
+
+  function statusClass(status) {
+    var s = String(status || "").toUpperCase();
+    if (s === "VALID" || s === "ACTIVE" || s === "CONFIRMED" || s === "PAID" || s === "PASSED") return "adm-status-ok";
+    if (s === "ON HOLD" || s === "FOR EVALUATION" || s === "PENDING" || s === "UNPAID") return "adm-status-warn";
+    return "adm-status-err";
+  }
+
+  var RECORD_TYPE_LABELS = [
+    { key: "medical_record", label: "Medical Record" },
+    { key: "vaccination_record", label: "Vaccination Record" },
+    { key: "service_record", label: "Service Record" },
+    { key: "certificate", label: "Certificates" },
+    { key: "training", label: "Training" },
+    { key: "assessment", label: "Assessment" },
+    { key: "application", label: "Application" },
+    { key: "appointment", label: "Appointments" }
+  ];
+
+  var ADMIN_VACCINE_BRANDS = [
+    "Oxford - AstraZeneca",
+    "Pfizer-BioNTech",
+    "Moderna",
+    "Sinovac (CoronaVac)",
+    "Janssen (Johnson & Johnson)",
+    "Sputnik V",
+    "Covaxin",
+    "Sinopharm",
+    "Novavax",
+    "Other"
+  ];
+
+  var ADMIN_VACCINE_DOSES = [
+    "Fully vaccinated",
+    "1st Dose",
+    "2nd Dose",
+    "Booster",
+    "Not vaccinated"
+  ];
+
+  function normalizeVacAdminPayload(p) {
+    var src = p || {};
+    var vRaw = String(src.is_vaccinated || "").trim().toLowerCase();
+    var isVac = (vRaw === "no" || vRaw === "false" || vRaw === "0") ? "No" : "Yes";
+    var dRaw = String(src.dose || "").trim();
+    var dLow = dRaw.toLowerCase();
+    var dose = dRaw || "Fully vaccinated";
+    if (dLow === "fully vaccinated") dose = "Fully vaccinated";
+    else if (dLow === "first dose only" || dLow === "1st dose") dose = "1st Dose";
+    else if (dLow === "2nd dose" || dLow === "second dose") dose = "2nd Dose";
+    else if (dLow === "with booster" || dLow === "booster") dose = "Booster";
+    else if (dLow === "not vaccinated" || dLow === "none") dose = "Not vaccinated";
+    return Object.assign({}, src, {
+      is_vaccinated: isVac,
+      vaccine: src.vaccine || src.vaccine_type || "Oxford - AstraZeneca",
+      dose: dose,
+      first_dose_date: src.first_dose_date || "",
+      second_dose_date: src.second_dose_date || ""
+    });
+  }
+
+  function normalizeMedicalAdminPayload(p) {
+    var src = p || {};
+    return Object.assign({}, src, {
+      clinic: src.clinic || "",
+      address: src.address || "",
+      medical_practitioner: src.medical_practitioner || "",
+      findings: src.findings || src.status || "FIT FOR SEA DUTY",
+      prc_id_no: src.prc_id_no || "",
+      date_issued: src.date_issued || src.date || "",
+      date_expiry: src.date_expiry || "",
+      date_entered: src.date_entered || new Date().toISOString().slice(0, 10)
+    });
+  }
+
+  function normalizeServiceAdminPayload(p) {
+    var src = p || {};
+    return Object.assign({}, src, {
+      vessel_name: src.vessel_name || "",
+      gross_tonnage: src.gross_tonnage || "",
+      vessel_type: src.vessel_type || src.type_of_vessel || "",
+      imo_no: src.imo_no || "",
+      engagement_date_place: src.engagement_date_place || src.embarkation_date || "",
+      discharge_date_place: src.discharge_date_place || src.disembarkation_date || "",
+      position: src.position || src.grade_rank || "",
+      voyage_description: src.voyage_description || "",
+      company_name: src.company_name || src.name_of_company || "",
+      remark: src.remark || src.remarks || ""
+    });
+  }
+
+  function defaultExamScheduleForm(item) {
+    var src = item || {};
+    return {
+      id: src.id || "",
+      schedule_date: src.schedule_date || "2026-11-26",
+      period_time: src.period_time || "8 - 12 AM",
+      available: (src.available === 0 || src.available) ? Number(src.available) : 0,
+      category: src.category || "REGULAR",
+      department: src.department || "DECK",
+      venue: src.venue || "MANILA",
+      more_count: (src.more_count === 0 || src.more_count) ? Number(src.more_count) : 6
+    };
+  }
+
+  function defaultRecordPayload(type) {
+    if (type === "certificate") {
+      return {
+        certificate_no: "",
+        name: "",
+        limitation: "NONE",
+        serial_no: "",
+        date_issued: "",
+        date_expired: "",
+        type: "COC",
+        status: "VALID",
+        bucket_status: "Valid",
+        action: "",
+        signed_certificate: "",
+        signed_certificate_name: "",
+        signed_certificate_data: ""
+      };
+    }
+    if (type === "training") {
+      return { center: "", course: "", batch_no: "", date_completed: "" };
+    }
+    if (type === "medical_record") {
+      return {
+        clinic: "",
+        address: "",
+        medical_practitioner: "",
+        findings: "FIT FOR SEA DUTY",
+        prc_id_no: "",
+        date_issued: "",
+        date_expiry: "",
+        date_entered: new Date().toISOString().slice(0, 10)
+      };
+    }
+    if (type === "service_record") {
+      return {
+        vessel_name: "",
+        gross_tonnage: "",
+        vessel_type: "",
+        imo_no: "",
+        engagement_date_place: "",
+        discharge_date_place: "",
+        position: "",
+        voyage_description: "",
+        company_name: "",
+        remark: "OK"
+      };
+    }
+    if (type === "assessment") {
+      return { assessment_type: "THEORETICAL", level: "OPERATIONAL LEVEL", initial_date: "", date_passed: "", file: "PASSED" };
+    }
+    if (type === "vaccination_record") {
+      return {
+        is_vaccinated: "Yes",
+        vaccine: "Oxford - AstraZeneca",
+        dose: "Fully vaccinated",
+        first_dose_date: "",
+        second_dose_date: ""
+      };
+    }
+    if (type === "application") {
+      return {
+        transaction_name: "Certificate of Competency (COC)",
+        transaction_type: "REGULAR",
+        transaction_category: "ISSUANCE",
+        transaction_document: "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        branch: "MARINA CENTRAL OFFICE (MANILA)",
+        amount: "250.00",
+        payment_status: "PAID",
+        payment_channel: "LANDBANK / EPAY",
+        status: "FOR EVALUATION",
+        appointment_date: "",
+        remarks: "Encoded by Administrator"
+      };
+    }
+    return {
+      branch: "MARINA CENTRAL OFFICE (MANILA)",
+      transaction_type: "Certificate of Competency (COC) — Issuance / Revalidation",
+      schedule_date: "",
+      slot_period: "08:00 AM - 12:00 PM",
+      status: "CONFIRMED"
+    };
+  }
+
+  function defaultCertForm(c) {
+    var src = c || {};
+    var lims = Array.isArray(src.limitations) ? src.limitations.join(", ") : (src.limitations || "NONE");
+    return {
+      id: src.id || "",
+      serial_number: src.serial_number || "",
+      certificate_no: src.certificate_no || src.certificate_number || "",
+      full_name: src.full_name || "",
+      certificate_type: src.certificate_type || "Certificate of Competency",
+      title_of_certificate: src.title_of_certificate || "",
+      function_name: src.function_name || "",
+      level_of_responsibility: src.level_of_responsibility || "Operational",
+      regulation_no: src.regulation_no || "",
+      capacity: src.capacity || "",
+      status: src.status || "VALID",
+      issue_date: src.issue_date || "",
+      expiry_date: src.expiry_date || "",
+      revalidation_date: src.revalidation_date || "--",
+      limitations: lims || "NONE",
+      remarks: src.remarks || "Verified MARINA MISMO Record",
+      photo: src.photo || src.image_url || src.document_url || "/officer_image/adamu.png"
+    };
+  }
+
+  function defaultNewUserForm() {
+    return {
+      first_name: "",
+      middle_name: "",
+      last_name: "",
+      suffix: "",
+      email: "",
+      password: "",
+      srn: "",
+      sirb_no: "",
+      gender: "MALE",
+      birth_date: "1995-01-01",
+      civil_status: "SINGLE",
+      citizenship: "FILIPINO",
+      contact_number: "",
+      department: "DECK",
+      rank_name: "",
+      manning_agency: "",
+      current_address: "",
+      profile_type: "SiteUser"
+    };
+  }
+
+  function AdminConsole(props) {
+    ensureReactBase();
+    var React = window.__MARINA_REACT__;
+    React.Component.call(this, props);
+
+    this.state = {
+      section: "overview",
+      loading: true,
+      saving: false,
+      overview: { counts: { users: 0, certificates: 0, documents: 0, records: 0 }, recentUsers: [], recentCertificates: [] },
+      users: [],
+      usersQuery: "",
+      usersRoleFilter: "ALL",
+      selectedUserDetail: null,
+      userEditForm: null,
+      userInspectorTab: "profile",
+      userRecordType: "certificate",
+      userEditingRecordId: null,
+      userRecordForm: defaultRecordPayload("certificate"),
+      showAddUserModal: false,
+      newUserForm: defaultNewUserForm(),
+      showUserDocModal: false,
+      userDocEditingId: null,
+      userDocTargetId: "",
+      userDocTargetName: "",
+      userDocForm: { label: "", description: "", file_name: "", file_data: "", file_type: "" },
+      certificates: [],
+      certsQuery: "",
+      certsStatusFilter: "ALL",
+      showCertModal: false,
+      certEditingId: null,
+      certForm: defaultCertForm(),
+      globalDocs: [],
+      docsQuery: "",
+      examSchedules: [],
+      examQuery: "",
+      examVenueFilter: "ALL",
+      showExamModal: false,
+      examEditingId: null,
+      examForm: defaultExamScheduleForm(),
+      previewDoc: null,
+      confirmModal: null
+    };
+
+    var self = this;
+
+    this.api = function (url, opts) {
+      var db = window.__MARINA_BROWSER_DB__;
+      return db.apiFetch(url, opts);
+    };
+
+    this.notify = function (type, text) {
+      if (props.onToast) props.onToast(type, text);
+    };
+
+    this.loadSectionData = function (targetSection) {
+      var sec = targetSection || self.state.section;
+      self.setState({ loading: true });
+
+      if (sec === "overview") {
+        self.api("/api/admin/overview", { method: "GET" }).then(function (res) {
+          if (res.ok && res.data) {
+            self.setState({ overview: res.data, loading: false });
+          } else {
+            self.setState({ loading: false });
+            self.notify("error", (res.data && res.data.message) || "Failed to load admin overview.");
+          }
+        }).catch(function () { self.setState({ loading: false }); });
+        return;
+      }
+
+      if (sec === "users") {
+        self.api("/api/admin/users", { method: "GET" }).then(function (res) {
+          if (res.ok && res.data) {
+            self.setState({ users: res.data.data || [], loading: false });
+          } else {
+            self.setState({ loading: false });
+            self.notify("error", (res.data && res.data.message) || "Failed to load users.");
+          }
+        }).catch(function () { self.setState({ loading: false }); });
+        return;
+      }
+
+      if (sec === "certificates") {
+        self.api("/api/admin/certificates", { method: "GET" }).then(function (res) {
+          if (res.ok && res.data) {
+            self.setState({ certificates: res.data.data || [], loading: false });
+          } else {
+            self.setState({ loading: false });
+            self.notify("error", (res.data && res.data.message) || "Failed to load certificates.");
+          }
+        }).catch(function () { self.setState({ loading: false }); });
+        return;
+      }
+
+      if (sec === "documents") {
+        Promise.all([
+          self.api("/api/admin/documents", { method: "GET" }),
+          self.state.users.length ? Promise.resolve({ ok: true, data: { data: self.state.users } }) : self.api("/api/admin/users", { method: "GET" })
+        ]).then(function (results) {
+          var docsRes = results[0];
+          var usersRes = results[1];
+          self.setState({
+            globalDocs: docsRes.ok && docsRes.data ? (docsRes.data.data || []) : [],
+            users: usersRes.ok && usersRes.data ? (usersRes.data.data || self.state.users) : self.state.users,
+            loading: false
+          });
+        }).catch(function () { self.setState({ loading: false }); });
+        return;
+      }
+
+      if (sec === "schedules") {
+        self.api("/api/admin/exam-schedules", { method: "GET" }).then(function (res) {
+          if (res.ok && res.data) {
+            self.setState({ examSchedules: res.data.data || [], loading: false });
+          } else {
+            self.setState({ loading: false });
+            self.notify("error", (res.data && res.data.message) || "Failed to load examination schedules.");
+          }
+        }).catch(function () { self.setState({ loading: false }); });
+      }
+    };
+
+    this.switchSection = function (sec) {
+      self.setState({ section: sec, selectedUserDetail: null, userEditForm: null }, function () {
+        self.loadSectionData(sec);
+      });
+    };
+
+    this.openUserDetail = function (userId, preferredTab) {
+      self.setState({ loading: true });
+      self.api("/api/admin/users/" + encodeURIComponent(userId), { method: "GET" }).then(function (res) {
+        if (res.ok && res.data && res.data.user) {
+          var u = res.data.user;
+          var nextTab = preferredTab || self.state.userInspectorTab || "profile";
+          if (nextTab === "records") nextTab = self.state.userRecordType || "certificate";
+          var isRecTab = RECORD_TYPE_LABELS.some(function (x) { return x.key === nextTab; });
+          var nextRecType = isRecTab ? nextTab : (self.state.userRecordType || "certificate");
+          var nextRecForm = defaultRecordPayload(nextRecType);
+          var nextEditRecId = null;
+          if (nextRecType === "vaccination_record") {
+            var existingVac = (res.data.records || []).filter(function (r) { return r.record_type === "vaccination_record"; })[0];
+            if (existingVac) {
+              nextRecForm = normalizeVacAdminPayload(Object.assign({}, defaultRecordPayload("vaccination_record"), existingVac.payload || {}));
+              nextEditRecId = existingVac.id;
+            }
+          }
+          self.setState({
+            section: "users",
+            selectedUserDetail: res.data,
+            userEditForm: Object.assign({}, u, { new_password: "" }),
+            userInspectorTab: nextTab,
+            userRecordType: nextRecType,
+            userEditingRecordId: nextEditRecId,
+            userRecordForm: nextRecForm,
+            loading: false
+          });
+        } else {
+          self.setState({ loading: false });
+          self.notify("error", (res.data && res.data.message) || "Failed to load user details.");
+        }
+      }).catch(function () { self.setState({ loading: false }); });
+    };
+
+    this.selectUserInspectorTab = function (tabId) {
+      var detail = self.state.selectedUserDetail || {};
+      var allRecs = detail.records || [];
+      var isRecTab = RECORD_TYPE_LABELS.some(function (x) { return x.key === tabId; });
+      if (!isRecTab) {
+        self.setState({ userInspectorTab: tabId, userEditingRecordId: null });
+        return;
+      }
+      var nextForm = defaultRecordPayload(tabId);
+      var nextEditId = null;
+      if (tabId === "vaccination_record") {
+        var existingVac = allRecs.filter(function (r) { return r.record_type === "vaccination_record"; })[0];
+        if (existingVac) {
+          nextForm = normalizeVacAdminPayload(Object.assign({}, defaultRecordPayload("vaccination_record"), existingVac.payload || {}));
+          nextEditId = existingVac.id;
+        }
+      }
+      self.setState({
+        userInspectorTab: tabId,
+        userRecordType: tabId,
+        userEditingRecordId: nextEditId,
+        userRecordForm: nextForm
+      });
+    };
+
+    this.handleCreateUser = function (ev) {
+      ev.preventDefault();
+      self.setState({ saving: true });
+      self.api("/api/admin/users", {
+        method: "POST",
+        body: JSON.stringify(self.state.newUserForm)
+      }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok && res.data && res.data.data) {
+          self.notify("success", res.data.message || "User created.");
+          var created = res.data.data;
+          self.setState({
+            showAddUserModal: false,
+            newUserForm: defaultNewUserForm(),
+            users: [created].concat(self.state.users || [])
+          });
+          if (self.state.section === "overview") self.loadSectionData("overview");
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Failed to create user.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Failed to create user.");
+      });
+    };
+
+    this.handleSaveUserFull = function (ev) {
+      ev.preventDefault();
+      var detail = self.state.selectedUserDetail;
+      var form = self.state.userEditForm;
+      if (!detail || !detail.user || !form) return;
+      self.setState({ saving: true });
+      self.api("/api/admin/users/" + encodeURIComponent(detail.user.id), {
+        method: "PUT",
+        body: JSON.stringify(form)
+      }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok && res.data && res.data.data) {
+          var updated = res.data.data;
+          self.notify("success", res.data.message || "User updated.");
+          var nextUsers = (self.state.users || []).map(function (u) {
+            return u.id === updated.id ? Object.assign({}, u, updated) : u;
+          });
+          self.setState({
+            users: nextUsers,
+            selectedUserDetail: Object.assign({}, detail, { user: updated }),
+            userEditForm: Object.assign({}, updated, { new_password: "" })
+          });
+          if (props.currentUser && props.currentUser.id === updated.id && props.onRefreshPortal) {
+            props.onRefreshPortal();
+          }
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Failed to update user.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Failed to update user.");
+      });
+    };
+
+    this.handleUploadUserPhoto = function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (loadEv) {
+        var raw = loadEv.target.result;
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var maxDim = 320;
+            var w = img.width || maxDim;
+            var h = img.height || maxDim;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, w, h);
+              var compressed = canvas.toDataURL("image/jpeg", 0.82);
+              self.setState({ userEditForm: Object.assign({}, self.state.userEditForm, { photo: compressed || raw }) });
+              return;
+            }
+          } catch (_) {}
+          self.setState({ userEditForm: Object.assign({}, self.state.userEditForm, { photo: raw }) });
+        };
+        img.onerror = function () {
+          self.setState({ userEditForm: Object.assign({}, self.state.userEditForm, { photo: raw }) });
+        };
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    this.handleUploadCertPhoto = function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (loadEv) {
+        var raw = loadEv.target.result;
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var maxDim = 420;
+            var w = img.width || maxDim;
+            var h = img.height || maxDim;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, w, h);
+              var compressed = canvas.toDataURL("image/jpeg", 0.85);
+              self.setState({ certForm: Object.assign({}, self.state.certForm, { photo: compressed || raw }) });
+              return;
+            }
+          } catch (_) {}
+          self.setState({ certForm: Object.assign({}, self.state.certForm, { photo: raw }) });
+        };
+        img.onerror = function () {
+          self.setState({ certForm: Object.assign({}, self.state.certForm, { photo: raw }) });
+        };
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    this.handleAttachDocumentSubmit = function (ev) {
+      ev.preventDefault();
+      var uid = self.state.userDocTargetId;
+      var editDocId = self.state.userDocEditingId;
+      var df = self.state.userDocForm;
+      if (!editDocId && !uid) {
+        self.notify("error", "Please select a user.");
+        return;
+      }
+      if (!df.label && !df.file_name) {
+        self.notify("error", "Please enter a label or select a file.");
+        return;
+      }
+      self.setState({ saving: true });
+      var url = editDocId
+        ? "/api/admin/documents/" + encodeURIComponent(editDocId)
+        : "/api/admin/users/" + encodeURIComponent(uid) + "/documents";
+      var method = editDocId ? "PUT" : "POST";
+      var payload = {
+        label: df.label || df.file_name,
+        description: df.description || ""
+      };
+      if (df.file_name) payload.file_name = df.file_name;
+      if (df.file_data) payload.file_data = df.file_data;
+      if (df.file_type) payload.file_type = df.file_type;
+
+      self.api(url, {
+        method: method,
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok && res.data && res.data.data) {
+          self.notify("success", res.data.message || (editDocId ? "Document updated." : "Document attached."));
+          self.setState({
+            showUserDocModal: false,
+            userDocEditingId: null,
+            userDocForm: { label: "", description: "", file_name: "", file_data: "", file_type: "" }
+          });
+          if (self.state.selectedUserDetail && self.state.selectedUserDetail.user && self.state.selectedUserDetail.user.id === uid) {
+            self.openUserDetail(uid, "documents");
+          } else if (self.state.section === "documents") {
+            self.loadSectionData("documents");
+          }
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Failed to save document.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Failed to save document.");
+      });
+    };
+
+    this.handleUploadUserCertSignedFile = function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      if (f.size > 6 * 1024 * 1024) {
+        self.notify("error", "Please select a signed certificate file under 6 MB.");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (loadEv) {
+        self.setState({
+          userRecordForm: Object.assign({}, self.state.userRecordForm, {
+            signed_certificate: self.state.userRecordForm.signed_certificate || f.name,
+            signed_certificate_name: f.name,
+            signed_certificate_data: (loadEv && loadEv.target && loadEv.target.result) || ""
+          })
+        });
+      };
+      reader.readAsDataURL(f);
+    };
+
+    this.handleSaveUserRecord = function (ev) {
+      ev.preventDefault();
+      var detail = self.state.selectedUserDetail;
+      if (!detail || !detail.user) return;
+      var activeType = self.state.userRecordType;
+      var editId = self.state.userEditingRecordId;
+      var url = editId
+        ? "/api/admin/records/" + encodeURIComponent(editId)
+        : "/api/admin/users/" + encodeURIComponent(detail.user.id) + "/records";
+      var method = editId ? "PUT" : "POST";
+      var body = editId
+        ? { payload: self.state.userRecordForm }
+        : { record_type: activeType, payload: self.state.userRecordForm };
+
+      self.setState({ saving: true });
+      self.api(url, {
+        method: method,
+        body: JSON.stringify(body)
+      }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok) {
+          self.notify("success", (res.data && res.data.message) || (editId ? "Record updated." : "Record added under user."));
+          self.setState({
+            userEditingRecordId: null,
+            userRecordForm: defaultRecordPayload(activeType)
+          });
+          self.openUserDetail(detail.user.id, activeType);
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Failed to save record.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Failed to save record.");
+      });
+    };
+
+    this.handleSaveCertificate = function (ev) {
+      ev.preventDefault();
+      var isEdit = Boolean(self.state.certEditingId);
+      var url = isEdit ? "/api/admin/certificates/" + encodeURIComponent(self.state.certEditingId) : "/api/admin/certificates";
+      var method = isEdit ? "PUT" : "POST";
+      self.setState({ saving: true });
+      self.api(url, {
+        method: method,
+        body: JSON.stringify(self.state.certForm)
+      }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok) {
+          self.notify("success", (res.data && res.data.message) || "Verified certificate saved.");
+          self.setState({ showCertModal: false, certEditingId: null });
+          self.loadSectionData("certificates");
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Failed to save certificate.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Failed to save certificate.");
+      });
+    };
+
+    this.handleSaveExamSchedule = function (ev) {
+      ev.preventDefault();
+      var isEdit = Boolean(self.state.examEditingId);
+      var url = isEdit ? "/api/admin/exam-schedules/" + encodeURIComponent(self.state.examEditingId) : "/api/admin/exam-schedules";
+      var method = isEdit ? "PUT" : "POST";
+      self.setState({ saving: true });
+      self.api(url, {
+        method: method,
+        body: JSON.stringify(self.state.examForm)
+      }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok) {
+          self.notify("success", (res.data && res.data.message) || "Examination schedule saved.");
+          self.setState({ showExamModal: false, examEditingId: null, examForm: defaultExamScheduleForm() });
+          self.loadSectionData("schedules");
+          if (props.onRefreshPortal) props.onRefreshPortal();
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Failed to save examination schedule.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Failed to save examination schedule.");
+      });
+    };
+
+    this.handlePreviewDocument = function (docId) {
+      self.api("/api/admin/documents/" + encodeURIComponent(docId), { method: "GET" }).then(function (res) {
+        if (res.ok && res.data && res.data.data) {
+          self.setState({ previewDoc: res.data.data });
+        } else {
+          self.notify("error", "Could not load document preview.");
+        }
+      });
+    };
+
+    this.executeConfirmAction = function () {
+      var cm = self.state.confirmModal;
+      if (!cm) return;
+      self.setState({ saving: true, confirmModal: null });
+      self.api(cm.url, { method: "DELETE" }).then(function (res) {
+        self.setState({ saving: false });
+        if (res.ok) {
+          self.notify("success", (res.data && res.data.message) || "Deleted successfully.");
+          if (cm.onDone) cm.onDone();
+        } else {
+          self.notify("error", (res.data && res.data.message) || "Delete failed.");
+        }
+      }).catch(function () {
+        self.setState({ saving: false });
+        self.notify("error", "Delete failed.");
+      });
+    };
+  }
+
+  function ensureReactBase() {
+    var R = window.__MARINA_REACT__;
+    if (R && R.Component && !AdminConsole._reactBound) {
+      Object.setPrototypeOf(AdminConsole.prototype, R.Component.prototype);
+      AdminConsole._reactBound = true;
+    }
+  }
+
+  AdminConsole.prototype.constructor = AdminConsole;
+
+  AdminConsole.prototype.componentDidMount = function () {
+    this.loadSectionData("overview");
+  };
+
+  AdminConsole.prototype.renderField = function (label, name, value, onChange, opts) {
+    var React = window.__MARINA_REACT__;
+    var o = opts || {};
+    return React.createElement("div", { className: o.colClass || "adm-field" },
+      React.createElement("label", { className: "adm-label" }, label, o.required ? React.createElement("span", { className: "adm-req" }, "*") : null),
+      o.options
+        ? React.createElement("select", {
+            name: name,
+            value: value || "",
+            onChange: onChange,
+            className: "adm-input",
+            required: !!o.required
+          },
+            o.options.map(function (opt) {
+              var val = typeof opt === "object" ? opt.value : opt;
+              var lbl = typeof opt === "object" ? opt.label : opt;
+              return React.createElement("option", { key: val, value: val }, lbl);
+            })
+          )
+        : o.textarea
+          ? React.createElement("textarea", {
+              name: name,
+              rows: o.rows || 2,
+              value: value || "",
+              onChange: onChange,
+              placeholder: o.placeholder || "",
+              className: "adm-input adm-textarea",
+              required: !!o.required
+            })
+          : React.createElement("input", {
+              type: o.type || "text",
+              name: name,
+              value: value || "",
+              onChange: onChange,
+              placeholder: o.placeholder || "",
+              className: "adm-input",
+              required: !!o.required
+            })
+    );
+  };
+
+  AdminConsole.prototype.render = function () {
+    var React = window.__MARINA_REACT__;
+    var self = this;
+    var st = this.state;
+    var currentUser = this.props.currentUser || {};
+    var storedRole = "";
+    try { storedRole = localStorage.getItem("profile_type") || ""; } catch (e) {}
+    var isAdmin = currentUser.profile_type === "Admin" || (!currentUser.profile_type && storedRole === "Admin");
+
+    if (!isAdmin) {
+      return React.createElement("div", { className: "adm-shell adm-forbidden" },
+        React.createElement("div", { className: "adm-empty" },
+          ICONS.shield(32),
+          React.createElement("h5", null, "Administrator Access Required"),
+          React.createElement("p", null, "Sign in with an Administrator account to access database and user management."),
+          React.createElement("button", {
+            type: "button",
+            className: "adm-btn adm-btn-primary",
+            onClick: this.props.onGoPortal
+          }, "Return to Seafarer Portal")
+        )
+      );
+    }
+
+    var filteredUsers = (st.users || []).filter(function (u) {
+      if (st.usersRoleFilter !== "ALL" && (u.profile_type || "SiteUser") !== st.usersRoleFilter) return false;
+      var q = (st.usersQuery || "").trim().toLowerCase();
+      if (!q) return true;
+      return (fullNameOf(u) + " " + (u.email || "") + " " + (u.srn || "") + " " + (u.sirb_no || "") + " " + (u.rank_name || "")).toLowerCase().indexOf(q) > -1;
+    });
+
+    var filteredCerts = (st.certificates || []).filter(function (c) {
+      if (st.certsStatusFilter !== "ALL" && String(c.status || "").toUpperCase() !== st.certsStatusFilter) return false;
+      var q = (st.certsQuery || "").trim().toLowerCase();
+      if (!q) return true;
+      return (String(c.serial_number || "") + " " + String(c.certificate_no || "") + " " + String(c.full_name || "") + " " + String(c.capacity || "") + " " + String(c.title_of_certificate || "")).toLowerCase().indexOf(q) > -1;
+    });
+
+    var filteredGlobalDocs = (st.globalDocs || []).filter(function (d) {
+      var q = (st.docsQuery || "").trim().toLowerCase();
+      if (!q) return true;
+      return (String(d.label || "") + " " + String(d.file_name || "") + " " + String(d.description || "") + " " + String(d.user_name || "") + " " + String(d.user_email || "") + " " + String(d.user_srn || "")).toLowerCase().indexOf(q) > -1;
+    });
+
+    var filteredSchedules = (st.examSchedules || []).filter(function (s) {
+      if (st.examVenueFilter !== "ALL" && String(s.venue || "").toUpperCase() !== st.examVenueFilter) return false;
+      var q = (st.examQuery || "").trim().toLowerCase();
+      if (!q) return true;
+      return (String(s.venue || "") + " " + String(s.department || "") + " " + String(s.category || "") + " " + String(s.period_time || "") + " " + String(s.schedule_date || "")).toLowerCase().indexOf(q) > -1;
+    });
+
+    var navItems = [
+      { id: "overview", label: "Overview", icon: ICONS.overview(16) },
+      { id: "users", label: "Users Directory", icon: ICONS.users(16) },
+      { id: "certificates", label: "Verified Certificates", icon: ICONS.certs(16) },
+      { id: "documents", label: "Documents Vault", icon: ICONS.docs(16) },
+      { id: "schedules", label: "Exam Schedules", icon: ICONS.calendar(16) }
+    ];
+
+    var sectionTitleMap = {
+      overview: "Executive Overview",
+      users: st.selectedUserDetail ? ("User Inspector · " + fullNameOf(st.selectedUserDetail.user)) : "Users Directory",
+      certificates: "Verified Certificates Database",
+      documents: "Uploaded Documents Vault",
+      schedules: "Examination Schedules Calendar"
+    };
+
+    return React.createElement("div", { className: "adm-shell" },
+      /* Left Sidebar */
+      React.createElement("aside", { className: "adm-sidebar" },
+        React.createElement("div", { className: "adm-sidebar-head" },
+          React.createElement("div", { className: "adm-sidebar-badge" }, ICONS.shield(15), React.createElement("span", null, "MISMO Admin Console")),
+          React.createElement("div", { className: "adm-sidebar-sub" }, currentUser.email || "Administrator")
+        ),
+        React.createElement("nav", { className: "adm-nav" },
+          navItems.map(function (item) {
+            return React.createElement("button", {
+              key: item.id,
+              type: "button",
+              className: "adm-nav-item" + (st.section === item.id ? " active" : ""),
+              onClick: function () { self.switchSection(item.id); }
+            }, item.icon, React.createElement("span", null, item.label));
+          })
+        ),
+        React.createElement("div", { className: "adm-sidebar-foot" },
+          React.createElement("button", {
+            type: "button",
+            className: "adm-nav-item adm-nav-portal",
+            onClick: this.props.onGoPortal
+          }, ICONS.back(15), React.createElement("span", null, "Seafarer Portal View"))
+        )
+      ),
+
+      /* Main Workspace */
+      React.createElement("main", { className: "adm-main" },
+        /* Top Workspace Header */
+        React.createElement("div", { className: "adm-topbar" },
+          React.createElement("div", null,
+            React.createElement("div", { className: "adm-breadcrumb" }, "Supabase Live Database · MARINA Registry"),
+            React.createElement("h2", { className: "adm-title" }, sectionTitleMap[st.section] || "Admin Console")
+          ),
+          React.createElement("div", { className: "adm-topbar-actions" },
+            React.createElement("button", {
+              type: "button",
+              className: "adm-btn adm-btn-ghost",
+              onClick: function () {
+                if (st.selectedUserDetail && st.selectedUserDetail.user) {
+                  self.openUserDetail(st.selectedUserDetail.user.id);
+                } else {
+                  self.loadSectionData(st.section);
+                }
+              }
+            }, ICONS.refresh(14), React.createElement("span", null, "Refresh")),
+            st.section === "certificates"
+              ? React.createElement("button", {
+                  type: "button",
+                  className: "adm-btn adm-btn-primary",
+                  onClick: function () { self.setState({ showCertModal: true, certEditingId: null, certForm: defaultCertForm() }); }
+                }, ICONS.plus(14), React.createElement("span", null, "Add Verified Certificate"))
+              : st.section === "documents"
+                ? React.createElement("button", {
+                    type: "button",
+                    className: "adm-btn adm-btn-primary",
+                    onClick: function () {
+                      var firstU = (st.users || [])[0];
+                      self.setState({
+                        showUserDocModal: true,
+                        userDocTargetId: firstU ? firstU.id : "",
+                        userDocTargetName: firstU ? fullNameOf(firstU) : "",
+                        userDocForm: { label: "", description: "", file_name: "", file_data: "", file_type: "" }
+                      });
+                    }
+                  }, ICONS.upload(14), React.createElement("span", null, "Attach Document"))
+                : st.section === "schedules"
+                  ? React.createElement("button", {
+                      type: "button",
+                      className: "adm-btn adm-btn-primary",
+                      onClick: function () { self.setState({ showExamModal: true, examEditingId: null, examForm: defaultExamScheduleForm() }); }
+                    }, ICONS.plus(14), React.createElement("span", null, "Add Exam Schedule"))
+                  : React.createElement("button", {
+                      type: "button",
+                      className: "adm-btn adm-btn-primary",
+                      onClick: function () { self.setState({ showAddUserModal: true, newUserForm: defaultNewUserForm() }); }
+                    }, ICONS.plus(14), React.createElement("span", null, "Add User"))
+          )
+        ),
+
+        /* ====== VIEW 1: OVERVIEW ====== */
+        st.section === "overview"
+          ? React.createElement("div", { className: "adm-content" },
+              React.createElement("div", { className: "adm-kpi-grid" },
+                [
+                  { label: "Registered Users", val: st.overview.counts.users, sub: "Accounts in Supabase", target: "users" },
+                  { label: "Verified Certificates", val: st.overview.counts.certificates, sub: "Public STCW verification", target: "certificates" },
+                  { label: "Uploaded Documents", val: st.overview.counts.documents, sub: "User vault attachments", target: "documents" },
+                  { label: "Portal Records", val: st.overview.counts.records, sub: "Training, sea service & apps", target: "users" }
+                ].map(function (k, idx) {
+                  return React.createElement("div", {
+                    key: idx,
+                    className: "adm-kpi-card",
+                    onClick: function () { self.switchSection(k.target); }
+                  },
+                    React.createElement("div", { className: "adm-kpi-label" }, k.label),
+                    React.createElement("div", { className: "adm-kpi-val" }, k.val),
+                    React.createElement("div", { className: "adm-kpi-sub" }, k.sub)
+                  );
+                })
+              ),
+
+              React.createElement("div", { className: "adm-split-grid" },
+                /* Recent Users */
+                React.createElement("div", { className: "adm-panel" },
+                  React.createElement("div", { className: "adm-panel-head" },
+                    React.createElement("h3", null, "Recent Accounts"),
+                    React.createElement("button", { type: "button", className: "adm-link-btn", onClick: function () { self.switchSection("users"); } }, "View All →")
+                  ),
+                  React.createElement("div", { className: "adm-table-wrap" },
+                    React.createElement("table", { className: "adm-table" },
+                      React.createElement("thead", null,
+                        React.createElement("tr", null, React.createElement("th", null, "Seafarer"), React.createElement("th", null, "SRN"), React.createElement("th", null, "Role"), React.createElement("th", null, ""))
+                      ),
+                      React.createElement("tbody", null,
+                        (st.overview.recentUsers || []).map(function (u) {
+                          return React.createElement("tr", { key: u.id },
+                            React.createElement("td", null,
+                              React.createElement("div", { className: "adm-cell-strong" }, fullNameOf(u)),
+                              React.createElement("div", { className: "adm-cell-muted" }, u.email)
+                            ),
+                            React.createElement("td", { className: "adm-mono" }, u.srn),
+                            React.createElement("td", null, React.createElement("span", { className: u.profile_type === "Admin" ? "adm-status-ok" : "adm-cell-muted" }, u.profile_type || "SiteUser")),
+                            React.createElement("td", { className: "adm-ta-r" },
+                              React.createElement("button", { type: "button", className: "adm-btn adm-btn-sm adm-btn-ghost", onClick: function () { self.openUserDetail(u.id, "profile"); } }, "Manage")
+                            )
+                          );
+                        })
+                      )
+                    )
+                  )
+                ),
+
+                /* Recent Verified Certificates */
+                React.createElement("div", { className: "adm-panel" },
+                  React.createElement("div", { className: "adm-panel-head" },
+                    React.createElement("h3", null, "Verified STCW Certificates"),
+                    React.createElement("button", { type: "button", className: "adm-link-btn", onClick: function () { self.switchSection("certificates"); } }, "Manage Registry →")
+                  ),
+                  React.createElement("div", { className: "adm-table-wrap" },
+                    React.createElement("table", { className: "adm-table" },
+                      React.createElement("thead", null,
+                        React.createElement("tr", null, React.createElement("th", null, "Serial No."), React.createElement("th", null, "Holder"), React.createElement("th", null, "Status"))
+                      ),
+                      React.createElement("tbody", null,
+                        (st.overview.recentCertificates || []).map(function (c) {
+                          return React.createElement("tr", { key: c.id },
+                            React.createElement("td", { className: "adm-mono adm-cell-strong" }, c.serial_number),
+                            React.createElement("td", null,
+                              React.createElement("div", { className: "adm-cell-strong" }, c.full_name),
+                              React.createElement("div", { className: "adm-cell-muted" }, c.capacity || c.title_of_certificate || "-")
+                            ),
+                            React.createElement("td", null, React.createElement("span", { className: statusClass(c.status) }, c.status || "VALID"))
+                          );
+                        })
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          : null,
+
+        /* ====== VIEW 2: USERS DIRECTORY OR USER INSPECTOR ====== */
+        st.section === "users" && !st.selectedUserDetail
+          ? React.createElement("div", { className: "adm-content" },
+              React.createElement("div", { className: "adm-panel" },
+                React.createElement("div", { className: "adm-toolbar" },
+                  React.createElement("div", { className: "adm-searchbox" },
+                    ICONS.search(15),
+                    React.createElement("input", {
+                      type: "text",
+                      value: st.usersQuery,
+                      placeholder: "Search by name, email, SRN, SIRB, or rank...",
+                      onChange: function (ev) { self.setState({ usersQuery: ev.target.value }); }
+                    })
+                  ),
+                  React.createElement("div", { className: "adm-seg" },
+                    [
+                      { k: "ALL", l: "All Accounts" },
+                      { k: "SiteUser", l: "Seafarers" },
+                      { k: "Admin", l: "Admins" }
+                    ].map(function (seg) {
+                      return React.createElement("button", {
+                        key: seg.k,
+                        type: "button",
+                        className: st.usersRoleFilter === seg.k ? "active" : "",
+                        onClick: function () { self.setState({ usersRoleFilter: seg.k }); }
+                      }, seg.l);
+                    })
+                  )
+                ),
+                st.loading
+                  ? React.createElement("div", { className: "adm-loading" }, "Loading users from Supabase...")
+                  : filteredUsers.length === 0
+                    ? React.createElement("div", { className: "adm-empty" }, ICONS.users(28), React.createElement("p", null, "No matching user accounts found."))
+                    : React.createElement("div", { className: "adm-table-wrap" },
+                        React.createElement("table", { className: "adm-table" },
+                          React.createElement("thead", null,
+                            React.createElement("tr", null,
+                              React.createElement("th", null, "User"),
+                              React.createElement("th", null, "SRN / SIRB"),
+                              React.createElement("th", null, "Rank & Agency"),
+                              React.createElement("th", null, "Docs · Records"),
+                              React.createElement("th", null, "Role"),
+                              React.createElement("th", { className: "adm-ta-r" }, "Actions")
+                            )
+                          ),
+                          React.createElement("tbody", null,
+                            filteredUsers.map(function (u) {
+                              return React.createElement("tr", { key: u.id },
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-user-cell" },
+                                    u.photo
+                                      ? React.createElement("img", { src: u.photo, alt: fullNameOf(u), className: "adm-avatar-sm", referrerPolicy: "no-referrer" })
+                                      : React.createElement("div", { className: "adm-avatar-init" }, formatInitials(u)),
+                                    React.createElement("div", null,
+                                      React.createElement("div", { className: "adm-cell-strong" }, fullNameOf(u)),
+                                      React.createElement("div", { className: "adm-cell-muted" }, u.email)
+                                    )
+                                  )
+                                ),
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-mono adm-cell-strong" }, u.srn),
+                                  React.createElement("div", { className: "adm-cell-muted" }, u.sirb_no ? "SIRB " + u.sirb_no : "No SIRB")
+                                ),
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-cell-strong" }, u.rank_name || u.current_rank_onboard_name || "-"),
+                                  React.createElement("div", { className: "adm-cell-muted" }, u.manning_agency || u.department || "-")
+                                ),
+                                React.createElement("td", { className: "adm-mono" }, (u.documents_count || 0) + " docs · " + (u.records_count || 0) + " recs"),
+                                React.createElement("td", null,
+                                  React.createElement("span", { className: u.profile_type === "Admin" ? "adm-status-ok" : "adm-cell-muted" }, u.profile_type || "SiteUser")
+                                ),
+                                React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-primary",
+                                    onClick: function () { self.openUserDetail(u.id, "profile"); }
+                                  }, "Inspect & Edit"),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                    onClick: function () { self.openUserDetail(u.id, "documents"); }
+                                  }, "Docs"),
+                                  u.id !== currentUser.id
+                                    ? React.createElement("button", {
+                                        type: "button",
+                                        className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                        title: "Delete User",
+                                        onClick: function () {
+                                          self.setState({
+                                            confirmModal: {
+                                              title: "Delete User Account",
+                                              body: "Permanently delete " + fullNameOf(u) + " (" + u.email + ") and all their uploaded documents and records?",
+                                              url: "/api/admin/users/" + encodeURIComponent(u.id),
+                                              onDone: function () { self.loadSectionData("users"); }
+                                            }
+                                          });
+                                        }
+                                      }, ICONS.trash(14))
+                                    : null
+                                )
+                              );
+                            })
+                          )
+                        )
+                      )
+              )
+            )
+          : null,
+
+        /* ====== VIEW 2B: SELECTED USER DEEP INSPECTOR ====== */
+        st.section === "users" && st.selectedUserDetail
+          ? (function () {
+              var detail = st.selectedUserDetail;
+              var du = detail.user || {};
+              var ef = st.userEditForm || du;
+              var docs = detail.documents || [];
+              var allRecs = detail.records || [];
+              var isRecordSection = RECORD_TYPE_LABELS.some(function (x) { return x.key === st.userInspectorTab; });
+              var activeRecType = isRecordSection ? st.userInspectorTab : st.userRecordType;
+              var recsForActiveType = allRecs.filter(function (r) { return r.record_type === activeRecType; });
+              var activeRecMeta = RECORD_TYPE_LABELS.filter(function (x) { return x.key === activeRecType; })[0] || { label: "Record" };
+
+              var setEf = function (ev) {
+                var n = Object.assign({}, ef);
+                n[ev.target.name] = ev.target.value;
+                self.setState({ userEditForm: n });
+              };
+              var setRf = function (ev) {
+                var n = Object.assign({}, st.userRecordForm);
+                n[ev.target.name] = ev.target.value;
+                self.setState({ userRecordForm: n });
+              };
+
+              var countByType = function (k) {
+                return allRecs.filter(function (r) { return r.record_type === k; }).length;
+              };
+
+              var inspectorTabs = [
+                { id: "profile", label: "Full Information" },
+                { id: "medical_record", label: "Medical Record (" + countByType("medical_record") + ")" },
+                { id: "vaccination_record", label: "Vaccination Record (" + countByType("vaccination_record") + ")" },
+                { id: "service_record", label: "Service Record (" + countByType("service_record") + ")" },
+                { id: "documents", label: "Documents (" + docs.length + ")" },
+                { id: "certificate", label: "Certificates (" + countByType("certificate") + ")" },
+                { id: "training", label: "Training (" + countByType("training") + ")" },
+                { id: "assessment", label: "Assessment (" + countByType("assessment") + ")" },
+                { id: "application", label: "Application (" + countByType("application") + ")" },
+                { id: "appointment", label: "Appointments (" + countByType("appointment") + ")" }
+              ];
+
+              return React.createElement("div", { className: "adm-content" },
+                React.createElement("div", { className: "adm-inspector-top" },
+                  React.createElement("button", {
+                    type: "button",
+                    className: "adm-btn adm-btn-ghost",
+                    onClick: function () { self.setState({ selectedUserDetail: null, userEditForm: null, userEditingRecordId: null }); self.loadSectionData("users"); }
+                  }, ICONS.back(14), React.createElement("span", null, "Back to Directory")),
+                  React.createElement("div", { className: "adm-inspector-tabs" },
+                    inspectorTabs.map(function (t) {
+                      return React.createElement("button", {
+                        key: t.id,
+                        type: "button",
+                        className: st.userInspectorTab === t.id ? "active" : "",
+                        onClick: function () { self.selectUserInspectorTab(t.id); }
+                      }, t.label);
+                    })
+                  )
+                ),
+
+                /* User Summary Strip */
+                React.createElement("div", { className: "adm-panel adm-user-banner" },
+                  React.createElement("div", { className: "adm-user-banner-left" },
+                    ef.photo
+                      ? React.createElement("img", { src: ef.photo, alt: fullNameOf(du), className: "adm-avatar-lg", referrerPolicy: "no-referrer" })
+                      : React.createElement("div", { className: "adm-avatar-lg-init" }, formatInitials(du)),
+                    React.createElement("div", null,
+                      React.createElement("h3", { className: "adm-banner-name" }, fullNameOf(du)),
+                      React.createElement("div", { className: "adm-banner-meta" },
+                        du.email, " · SRN ", React.createElement("span", { className: "adm-mono" }, du.srn),
+                        du.sirb_no ? (" · SIRB " + du.sirb_no) : "",
+                        " · ", React.createElement("span", { className: du.profile_type === "Admin" ? "adm-status-ok" : "" }, du.profile_type || "SiteUser")
+                      )
+                    )
+                  ),
+                  React.createElement("div", { className: "adm-user-banner-actions" },
+                    React.createElement("button", {
+                      type: "button",
+                      className: "adm-btn adm-btn-ghost adm-btn-sm",
+                      onClick: function () {
+                        self.setState({
+                          showUserDocModal: true,
+                          userDocEditingId: null,
+                          userDocTargetId: du.id,
+                          userDocTargetName: fullNameOf(du),
+                          userDocForm: { label: "", description: "", file_name: "", file_data: "", file_type: "" }
+                        });
+                      }
+                    }, ICONS.upload(14), React.createElement("span", null, "Attach Document")),
+                    du.id !== currentUser.id
+                      ? React.createElement("button", {
+                          type: "button",
+                          className: "adm-btn adm-btn-danger-ghost adm-btn-sm",
+                          onClick: function () {
+                            self.setState({
+                              confirmModal: {
+                                title: "Delete User Account",
+                                body: "Permanently delete " + fullNameOf(du) + " and all their documents & records?",
+                                url: "/api/admin/users/" + encodeURIComponent(du.id),
+                                onDone: function () {
+                                  self.setState({ selectedUserDetail: null, userEditForm: null });
+                                  self.loadSectionData("users");
+                                }
+                              }
+                            });
+                          }
+                        }, ICONS.trash(14), React.createElement("span", null, "Delete User"))
+                      : null
+                  )
+                ),
+
+                /* SUB-TAB 1: FULL PROFILE EDITOR */
+                st.userInspectorTab === "profile"
+                  ? React.createElement("form", { className: "adm-panel adm-form-panel", onSubmit: self.handleSaveUserFull },
+                      React.createElement("div", { className: "adm-panel-head" },
+                        React.createElement("h3", null, "Complete User Information & Credentials"),
+                        React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary" },
+                          ICONS.check(14), React.createElement("span", null, st.saving ? "Saving..." : "Save All Changes")
+                        )
+                      ),
+
+                      React.createElement("div", { className: "adm-form-sec-title" }, "Identity, Account & Photo"),
+                      React.createElement("div", { className: "adm-grid-4" },
+                        self.renderField("First Name", "first_name", ef.first_name, setEf, { required: true }),
+                        self.renderField("Middle Name", "middle_name", ef.middle_name, setEf),
+                        self.renderField("Last Name", "last_name", ef.last_name, setEf, { required: true }),
+                        self.renderField("Suffix", "suffix", ef.suffix, setEf, { placeholder: "JR., II..." }),
+                        self.renderField("Email Address", "email", ef.email, setEf, { type: "email", required: true }),
+                        self.renderField("SRN Number", "srn", ef.srn, setEf, { required: true }),
+                        self.renderField("SIRB Number", "sirb_no", ef.sirb_no, setEf),
+                        self.renderField("Role", "profile_type", ef.profile_type || "SiteUser", setEf, { options: [{ value: "SiteUser", label: "SiteUser (Seafarer)" }, { value: "Admin", label: "Admin" }] }),
+                        self.renderField("Reset Password (Optional)", "new_password", ef.new_password || "", setEf, { type: "password", placeholder: "Leave blank to keep current" }),
+                        self.renderField("Contact Number", "contact_number", ef.contact_number, setEf),
+                        React.createElement("div", { className: "adm-field adm-col-span-2" },
+                          React.createElement("label", { className: "adm-label" }, "Profile Photo (Upload Image or URL)"),
+                          React.createElement("div", { className: "adm-inline-file" },
+                            React.createElement("input", { type: "text", name: "photo", value: ef.photo || "", onChange: setEf, placeholder: "https://... or upload image", className: "adm-input" }),
+                            React.createElement("label", { className: "adm-btn adm-btn-ghost adm-btn-sm adm-file-lbl" },
+                              ICONS.upload(13), React.createElement("span", null, "Upload"),
+                              React.createElement("input", { type: "file", accept: "image/*", style: { display: "none" }, onChange: self.handleUploadUserPhoto })
+                            )
+                          )
+                        )
+                      ),
+
+                      React.createElement("div", { className: "adm-form-sec-title" }, "Personal & Maritime Credentials"),
+                      React.createElement("div", { className: "adm-grid-4" },
+                        self.renderField("Gender", "gender", ef.gender, setEf, { options: ["MALE", "FEMALE"] }),
+                        self.renderField("Birth Date (YYYY-MM-DD)", "birth_date", ef.birth_date, setEf, { type: "date" }),
+                        self.renderField("Place of Birth", "place_of_birth", ef.place_of_birth, setEf),
+                        self.renderField("Civil Status", "civil_status", ef.civil_status, setEf, { options: ["", "SINGLE", "MARRIED", "WIDOWED", "SEPARATED"] }),
+                        self.renderField("Citizenship", "citizenship", ef.citizenship, setEf),
+                        self.renderField("Passport No.", "passport_no", ef.passport_no, setEf),
+                        self.renderField("Department", "department", ef.department, setEf),
+                        self.renderField("Rank", "rank_name", ef.rank_name, setEf),
+                        self.renderField("Current Rank Onboard", "current_rank_onboard_name", ef.current_rank_onboard_name, setEf),
+                        self.renderField("Rank per COC", "rank_coc_name", ef.rank_coc_name, setEf),
+                        self.renderField("Current Vessel Type", "current_type_vessel_name", ef.current_type_vessel_name, setEf),
+                        self.renderField("Manning Agency", "manning_agency", ef.manning_agency, setEf)
+                      ),
+
+                      React.createElement("div", { className: "adm-form-sec-title" }, "Physical Attributes & Address"),
+                      React.createElement("div", { className: "adm-grid-4" },
+                        self.renderField("Height (CM)", "height", ef.height, setEf),
+                        self.renderField("Weight (KG)", "weight", ef.weight, setEf),
+                        self.renderField("Hair Color", "hair", ef.hair, setEf),
+                        self.renderField("Eyes Color", "eyes", ef.eyes, setEf),
+                        self.renderField("Distinguishing Mark", "distinguishing_mark", ef.distinguishing_mark, setEf),
+                        self.renderField("Region", "region_name", ef.region_name, setEf),
+                        self.renderField("Province", "province_name", ef.province_name, setEf),
+                        self.renderField("City / Municipality", "municipality_name", ef.municipality_name, setEf),
+                        self.renderField("Barangay", "barangay_name", ef.barangay_name, setEf),
+                        self.renderField("Street", "street", ef.street, setEf),
+                        self.renderField("Zip Code", "zip_code", ef.zip_code, setEf),
+                        self.renderField("Current Address", "current_address", ef.current_address, setEf, { colClass: "adm-field adm-col-span-2" }),
+                        self.renderField("Permanent Address", "permanent_address", ef.permanent_address, setEf, { colClass: "adm-field adm-col-span-2" })
+                      ),
+
+                      React.createElement("div", { className: "adm-form-sec-title" }, "Education, NBI & Emergency Contact"),
+                      React.createElement("div", { className: "adm-grid-4" },
+                        self.renderField("Highest Education", "highest_educational_attainment", ef.highest_educational_attainment, setEf),
+                        self.renderField("School Name", "school_name", ef.school_name, setEf),
+                        self.renderField("Program / Course", "school_program", ef.school_program, setEf),
+                        self.renderField("Year Graduated", "year_graduated", ef.year_graduated, setEf),
+                        self.renderField("SO Number", "so_number", ef.so_number, setEf),
+                        self.renderField("NBI Clearance ID", "nbi_clearance_id", ef.nbi_clearance_id, setEf),
+                        self.renderField("NBI Date Issued", "nbi_clearance_date_issued", ef.nbi_clearance_date_issued, setEf),
+                        self.renderField("Emergency Contact Name", "emergency_contact_name", ef.emergency_contact_name, setEf),
+                        self.renderField("Emergency Number", "emergency_contact_number", ef.emergency_contact_number, setEf),
+                        self.renderField("Emergency Address", "emergency_contact_address", ef.emergency_contact_address, setEf, { colClass: "adm-field adm-col-span-3" })
+                      ),
+
+                      React.createElement("div", { className: "adm-form-footer" },
+                        React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary" },
+                          ICONS.check(14), React.createElement("span", null, st.saving ? "Saving..." : "Save All User Information")
+                        )
+                      )
+                    )
+                  : null,
+
+                /* SUB-TAB 2: USER DOCUMENTS */
+                st.userInspectorTab === "documents"
+                  ? React.createElement("div", { className: "adm-panel" },
+                      React.createElement("div", { className: "adm-panel-head" },
+                        React.createElement("h3", null, "Documents Attached to " + fullNameOf(du)),
+                        React.createElement("button", {
+                          type: "button",
+                          className: "adm-btn adm-btn-primary adm-btn-sm",
+                          onClick: function () {
+                            self.setState({
+                              showUserDocModal: true,
+                              userDocEditingId: null,
+                              userDocTargetId: du.id,
+                              userDocTargetName: fullNameOf(du),
+                              userDocForm: { label: "", description: "", file_name: "", file_data: "", file_type: "" }
+                            });
+                          }
+                        }, ICONS.upload(14), React.createElement("span", null, "Add Document for User"))
+                      ),
+                      docs.length === 0
+                        ? React.createElement("div", { className: "adm-empty" }, ICONS.docs(28), React.createElement("p", null, "No documents uploaded for this user yet."))
+                        : React.createElement("div", { className: "adm-table-wrap" },
+                            React.createElement("table", { className: "adm-table" },
+                              React.createElement("thead", null,
+                                React.createElement("tr", null, React.createElement("th", null, "Label"), React.createElement("th", null, "File"), React.createElement("th", null, "Description"), React.createElement("th", null, "Uploaded"), React.createElement("th", { className: "adm-ta-r" }, "Actions"))
+                              ),
+                              React.createElement("tbody", null,
+                                docs.map(function (d) {
+                                  return React.createElement("tr", { key: d.id },
+                                    React.createElement("td", { className: "adm-cell-strong" }, d.label),
+                                    React.createElement("td", { className: "adm-mono" }, d.file_name || "-"),
+                                    React.createElement("td", null, d.description || "-"),
+                                    React.createElement("td", { className: "adm-mono" }, fmtDate(d.created_at)),
+                                    React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                      React.createElement("button", { type: "button", title: "Preview Document", className: "adm-btn adm-btn-sm adm-btn-ghost", onClick: function () { self.handlePreviewDocument(d.id); } }, ICONS.eye(14)),
+                                      React.createElement("button", {
+                                        type: "button",
+                                        title: "Edit Document",
+                                        className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                        onClick: function () {
+                                          self.setState({
+                                            showUserDocModal: true,
+                                            userDocEditingId: d.id,
+                                            userDocTargetId: du.id,
+                                            userDocTargetName: fullNameOf(du),
+                                            userDocForm: {
+                                              label: d.label || "",
+                                              description: d.description || "",
+                                              file_name: d.file_name || "",
+                                              file_data: "",
+                                              file_type: d.file_type || ""
+                                            }
+                                          });
+                                        }
+                                      }, ICONS.edit(14)),
+                                      React.createElement("button", {
+                                        type: "button",
+                                        title: "Delete Document",
+                                        className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                        onClick: function () {
+                                          self.setState({
+                                            confirmModal: {
+                                              title: "Delete Document",
+                                              body: "Remove \"" + d.label + "\" from " + fullNameOf(du) + "'s documents?",
+                                              url: "/api/admin/documents/" + encodeURIComponent(d.id),
+                                              onDone: function () { self.openUserDetail(du.id, "documents"); }
+                                            }
+                                          });
+                                        }
+                                      }, ICONS.trash(14))
+                                    )
+                                  );
+                                })
+                              )
+                            )
+                          )
+                    )
+                  : null,
+
+                /* SUB-TAB 3+: ALL 8 PORTAL RECORD TYPES UNDER USER (ADD & EDIT) */
+                isRecordSection
+                  ? React.createElement("div", { className: "adm-panel adm-form-panel" },
+                      React.createElement("div", { className: "adm-panel-head" },
+                        React.createElement("h3", null, (st.userEditingRecordId ? "Edit " : "Add ") + activeRecMeta.label + " — " + fullNameOf(du)),
+                        st.userEditingRecordId
+                          ? React.createElement("button", {
+                              type: "button",
+                              className: "adm-btn adm-btn-ghost adm-btn-sm",
+                              onClick: function () {
+                                self.setState({
+                                  userEditingRecordId: null,
+                                  userRecordForm: defaultRecordPayload(activeRecType)
+                                });
+                              }
+                            }, "Cancel Edit / Add New")
+                          : null
+                      ),
+                      React.createElement("form", { onSubmit: self.handleSaveUserRecord, className: "adm-subform" },
+                        activeRecType === "certificate"
+                          ? React.createElement("div", { className: "adm-grid-4" },
+                              self.renderField("Certificate No.", "certificate_no", st.userRecordForm.certificate_no, setRf, { required: true }),
+                              self.renderField("Certificate Name", "name", st.userRecordForm.name, setRf, { required: true }),
+                              self.renderField("Serial No.", "serial_no", st.userRecordForm.serial_no, setRf, { required: true }),
+                              self.renderField("Type", "type", st.userRecordForm.type, setRf, { options: ["COC", "COP", "COE", "GOC"] }),
+                              self.renderField("Date Issued", "date_issued", st.userRecordForm.date_issued, setRf, { placeholder: "MM/DD/YYYY" }),
+                              self.renderField("Date Expired", "date_expired", st.userRecordForm.date_expired, setRf, { placeholder: "MM/DD/YYYY" }),
+                              self.renderField("Limitation", "limitation", st.userRecordForm.limitation, setRf),
+                              self.renderField("Status Tab", "bucket_status", st.userRecordForm.bucket_status, function (ev) {
+                                var bVal = ev.target.value;
+                                var n = Object.assign({}, st.userRecordForm, { bucket_status: bVal, status: bVal.toUpperCase() });
+                                self.setState({ userRecordForm: n });
+                              }, { options: ["Valid", "On Hold", "Spoiled", "Expired"] }),
+                              self.renderField("Status Text", "status", st.userRecordForm.status, setRf, { options: ["VALID", "ON HOLD", "SPOILED", "EXPIRED"] }),
+                              self.renderField("Action / Remarks", "action", st.userRecordForm.action, setRf, { placeholder: "e.g., Issued / View" }),
+                              React.createElement("div", { className: "adm-field adm-col-span-2" },
+                                React.createElement("label", { className: "adm-label" }, "Signed Certificate (Label or Upload File)"),
+                                React.createElement("div", { className: "adm-inline-file" },
+                                  React.createElement("input", {
+                                    type: "text",
+                                    name: "signed_certificate",
+                                    value: st.userRecordForm.signed_certificate || "",
+                                    onChange: setRf,
+                                    placeholder: "e.g., Download Signed Copy",
+                                    className: "adm-input"
+                                  }),
+                                  React.createElement("label", { className: "adm-btn adm-btn-ghost adm-btn-sm adm-file-lbl" },
+                                    ICONS.upload(13), React.createElement("span", null, st.userRecordForm.signed_certificate_name ? "Replace" : "Attach"),
+                                    React.createElement("input", { type: "file", style: { display: "none" }, onChange: self.handleUploadUserCertSignedFile })
+                                  )
+                                ),
+                                st.userRecordForm.signed_certificate_name
+                                  ? React.createElement("span", { className: "adm-cell-muted" }, "Attached: " + st.userRecordForm.signed_certificate_name)
+                                  : null
+                              )
+                            )
+                          : activeRecType === "training"
+                            ? React.createElement("div", { className: "adm-grid-4" },
+                                self.renderField("Training Center", "center", st.userRecordForm.center, setRf, { required: true }),
+                                self.renderField("Training Course", "course", st.userRecordForm.course, setRf, { required: true }),
+                                self.renderField("Batch Number", "batch_no", st.userRecordForm.batch_no, setRf),
+                                self.renderField("Date Completed", "date_completed", st.userRecordForm.date_completed, setRf, { type: "date" })
+                              )
+                            : activeRecType === "medical_record"
+                              ? React.createElement("div", { className: "adm-grid-4" },
+                                  self.renderField("Clinic", "clinic", st.userRecordForm.clinic, setRf, { required: true }),
+                                  self.renderField("Address", "address", st.userRecordForm.address, setRf),
+                                  self.renderField("Medical Practitioner", "medical_practitioner", st.userRecordForm.medical_practitioner, setRf),
+                                  self.renderField("Findings", "findings", st.userRecordForm.findings, setRf, { options: ["FIT FOR SEA DUTY", "UNFIT", "PENDING", "FIT WITH RESTRICTION"] }),
+                                  self.renderField("PRC ID No.", "prc_id_no", st.userRecordForm.prc_id_no, setRf),
+                                  self.renderField("Date Issued", "date_issued", st.userRecordForm.date_issued, setRf, { type: "date" }),
+                                  self.renderField("Date Expiry", "date_expiry", st.userRecordForm.date_expiry, setRf, { type: "date" }),
+                                  self.renderField("Date Entered", "date_entered", st.userRecordForm.date_entered, setRf, { type: "date" })
+                                )
+                              : activeRecType === "service_record"
+                                ? React.createElement("div", { className: "adm-grid-4" },
+                                    self.renderField("Name of Vessel", "vessel_name", st.userRecordForm.vessel_name, setRf, { required: true }),
+                                    self.renderField("Gross Tonnage", "gross_tonnage", st.userRecordForm.gross_tonnage, setRf),
+                                    self.renderField("Type of Vessel", "vessel_type", st.userRecordForm.vessel_type, setRf, { placeholder: "e.g., BULK CARRIER / TANKER" }),
+                                    self.renderField("IMO No", "imo_no", st.userRecordForm.imo_no, setRf),
+                                    self.renderField("Date and Place of Engagement", "engagement_date_place", st.userRecordForm.engagement_date_place, setRf, { placeholder: "e.g., 2024-01-15 / Manila" }),
+                                    self.renderField("Date and Place of Discharge", "discharge_date_place", st.userRecordForm.discharge_date_place, setRf, { placeholder: "e.g., 2024-11-20 / Cebu" }),
+                                    self.renderField("Grade (Rank)", "position", st.userRecordForm.position, setRf, { required: true }),
+                                    self.renderField("Voyage Description", "voyage_description", st.userRecordForm.voyage_description, setRf, { placeholder: "e.g., International / Domestic" }),
+                                    self.renderField("Name of Company", "company_name", st.userRecordForm.company_name, setRf, { colClass: "adm-field adm-col-span-2" }),
+                                    self.renderField("Remark", "remark", st.userRecordForm.remark, setRf, { placeholder: "e.g., OK" })
+                                  )
+                                : activeRecType === "assessment"
+                                  ? React.createElement("div", { className: "adm-grid-4" },
+                                      self.renderField("Assessment Type", "assessment_type", st.userRecordForm.assessment_type, setRf, { options: ["THEORETICAL", "PRACTICAL"] }),
+                                      self.renderField("Level / Competency", "level", st.userRecordForm.level, setRf, { required: true }),
+                                      self.renderField("Initial Date / Center", "initial_date", st.userRecordForm.initial_date, setRf),
+                                      self.renderField("Date Passed / Assessed", "date_passed", st.userRecordForm.date_passed, setRf, { type: "date" }),
+                                      self.renderField("Result / File", "file", st.userRecordForm.file, setRf)
+                                    )
+                                  : activeRecType === "vaccination_record"
+                                    ? React.createElement("div", { className: "adm-grid-4" },
+                                        self.renderField("Vaccinated?", "is_vaccinated", st.userRecordForm.is_vaccinated, setRf, { options: ["Yes", "No"] }),
+                                        self.renderField("Type of Vaccine", "vaccine", st.userRecordForm.vaccine, setRf, {
+                                          required: true,
+                                          options: (function () {
+                                            var cur = String(st.userRecordForm.vaccine || "");
+                                            if (cur && ADMIN_VACCINE_BRANDS.indexOf(cur) === -1) return [cur].concat(ADMIN_VACCINE_BRANDS);
+                                            return ADMIN_VACCINE_BRANDS;
+                                          })()
+                                        }),
+                                        self.renderField("Dose", "dose", st.userRecordForm.dose, setRf, {
+                                          options: (function () {
+                                            var curD = String(st.userRecordForm.dose || "");
+                                            if (curD && ADMIN_VACCINE_DOSES.indexOf(curD) === -1) return [curD].concat(ADMIN_VACCINE_DOSES);
+                                            return ADMIN_VACCINE_DOSES;
+                                          })()
+                                        }),
+                                        self.renderField("First Vaccine Date", "first_dose_date", st.userRecordForm.first_dose_date, setRf, { type: "date" }),
+                                        self.renderField("Second Vaccine Date", "second_dose_date", st.userRecordForm.second_dose_date, setRf, { type: "date" })
+                                      )
+                                    : activeRecType === "application"
+                                      ? React.createElement("div", { className: "adm-grid-4" },
+                                          self.renderField("Transaction Name", "transaction_name", st.userRecordForm.transaction_name, setRf, {
+                                            options: (function () {
+                                              var opts = [
+                                                "EXAMINATION",
+                                                "MARINA Professional License ID",
+                                                "CERTIFICATION",
+                                                "LEGAL CLEARANCE",
+                                                "Certificate of Competency (COC)",
+                                                "Certificate of Proficiency (COP)",
+                                                "Seafarer's Identification and Record Book (SIRB)"
+                                              ];
+                                              var cur = String(st.userRecordForm.transaction_name || "");
+                                              if (cur && opts.indexOf(cur) === -1) return [cur].concat(opts);
+                                              return opts;
+                                            })()
+                                          }),
+                                          self.renderField("Transaction Type", "transaction_type", st.userRecordForm.transaction_type, setRf, { options: ["REGULAR", "EXPEDITE", "WALK - IN"] }),
+                                          self.renderField("Transaction Category", "transaction_category", st.userRecordForm.transaction_category, setRf),
+                                          self.renderField("Document / Class / Capacity", "transaction_document", st.userRecordForm.transaction_document, setRf, { required: true }),
+                                          self.renderField("MARINA Branch", "branch", st.userRecordForm.branch, setRf),
+                                          self.renderField("Amount (PHP)", "amount", st.userRecordForm.amount, setRf),
+                                          self.renderField("Payment Status", "payment_status", st.userRecordForm.payment_status, setRf, { options: ["PAID", "UNPAID", "CANCELLED"] }),
+                                          self.renderField("Payment Channel", "payment_channel", st.userRecordForm.payment_channel, setRf),
+                                          self.renderField("Application Status", "status", st.userRecordForm.status, setRf, { options: ["FOR EVALUATION", "APPROVED", "RELEASED", "CANCELLED"] }),
+                                          self.renderField("Appointment Date", "appointment_date", st.userRecordForm.appointment_date, setRf, { type: "date" }),
+                                          self.renderField("Remarks", "remarks", st.userRecordForm.remarks, setRf, { colClass: "adm-field adm-col-span-2" })
+                                        )
+                                      : React.createElement("div", { className: "adm-grid-4" },
+                                          self.renderField("Branch", "branch", st.userRecordForm.branch, setRf, { required: true }),
+                                          self.renderField("Transaction Type", "transaction_type", st.userRecordForm.transaction_type, setRf, { required: true }),
+                                          self.renderField("Schedule Date", "schedule_date", st.userRecordForm.schedule_date, setRf, { type: "date", required: true }),
+                                          self.renderField("Time Slot", "slot_period", st.userRecordForm.slot_period, setRf, { options: ["08:00 AM - 12:00 PM", "01:00 PM - 05:00 PM"] }),
+                                          self.renderField("Status", "status", st.userRecordForm.status, setRf, { options: ["CONFIRMED", "COMPLETED", "CANCELLED"] })
+                                        ),
+                        React.createElement("div", { className: "adm-subform-actions" },
+                          st.userEditingRecordId
+                            ? React.createElement("button", {
+                                type: "button",
+                                className: "adm-btn adm-btn-ghost adm-btn-sm",
+                                style: { marginRight: "8px" },
+                                onClick: function () {
+                                  self.setState({ userEditingRecordId: null, userRecordForm: defaultRecordPayload(activeRecType) });
+                                }
+                              }, "Cancel")
+                            : null,
+                          React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary adm-btn-sm" },
+                            st.userEditingRecordId ? ICONS.check(14) : ICONS.plus(14),
+                            React.createElement("span", null, st.saving ? "Saving..." : (st.userEditingRecordId ? ("Save Changes to " + activeRecMeta.label) : ("Add " + activeRecMeta.label + " Under User")))
+                          )
+                        )
+                      ),
+
+                      React.createElement("div", { className: "adm-form-sec-title" }, "Existing " + activeRecMeta.label + " (" + recsForActiveType.length + ")"),
+                      recsForActiveType.length === 0
+                        ? React.createElement("div", { className: "adm-empty" }, React.createElement("p", null, "No " + activeRecMeta.label.toLowerCase() + " records under this user yet."))
+                        : activeRecType === "service_record"
+                          ? React.createElement("div", { className: "adm-table-wrap" },
+                              React.createElement("table", { className: "adm-table" },
+                                React.createElement("thead", null,
+                                  React.createElement("tr", null,
+                                    React.createElement("th", null, "Name of Vessel"),
+                                    React.createElement("th", null, "Gross Tonnage"),
+                                    React.createElement("th", null, "Type of Vessel"),
+                                    React.createElement("th", null, "IMO No"),
+                                    React.createElement("th", null, "Date & Place of Engagement"),
+                                    React.createElement("th", null, "Date & Place of Discharge"),
+                                    React.createElement("th", null, "Grade (Rank)"),
+                                    React.createElement("th", null, "Voyage Description"),
+                                    React.createElement("th", null, "Name of Company"),
+                                    React.createElement("th", null, "Remark"),
+                                    React.createElement("th", { className: "adm-ta-r" }, "Actions")
+                                  )
+                                ),
+                                React.createElement("tbody", null,
+                                  recsForActiveType.map(function (r) {
+                                    var s = normalizeServiceAdminPayload(r.payload || {});
+                                    return React.createElement("tr", { key: r.id, className: st.userEditingRecordId === r.id ? "adm-row-editing" : "" },
+                                      React.createElement("td", { className: "adm-cell-strong" }, s.vessel_name || "-"),
+                                      React.createElement("td", { className: "adm-mono" }, s.gross_tonnage || "-"),
+                                      React.createElement("td", null, s.vessel_type || "-"),
+                                      React.createElement("td", { className: "adm-mono" }, s.imo_no || "-"),
+                                      React.createElement("td", null, s.engagement_date_place || "-"),
+                                      React.createElement("td", null, s.discharge_date_place || "-"),
+                                      React.createElement("td", null, s.position || "-"),
+                                      React.createElement("td", null, s.voyage_description || "-"),
+                                      React.createElement("td", null, s.company_name || "-"),
+                                      React.createElement("td", null, s.remark || "-"),
+                                      React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                        React.createElement("button", {
+                                          type: "button",
+                                          title: "Edit Record",
+                                          className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                          onClick: function () {
+                                            self.setState({
+                                              userEditingRecordId: r.id,
+                                              userRecordType: r.record_type,
+                                              userRecordForm: normalizeServiceAdminPayload(Object.assign({}, defaultRecordPayload("service_record"), r.payload || {}))
+                                            });
+                                          }
+                                        }, ICONS.edit(14), React.createElement("span", null, "Edit")),
+                                        React.createElement("button", {
+                                          type: "button",
+                                          title: "Remove Record",
+                                          className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                          onClick: function () {
+                                            self.setState({
+                                              confirmModal: {
+                                                title: "Remove User Record",
+                                                body: "Delete this service record from " + fullNameOf(du) + "?",
+                                                url: "/api/admin/records/" + encodeURIComponent(r.id),
+                                                onDone: function () { self.openUserDetail(du.id, activeRecType); }
+                                              }
+                                            });
+                                          }
+                                        }, ICONS.trash(14))
+                                      )
+                                    );
+                                  })
+                                )
+                              )
+                            )
+                          : React.createElement("div", { className: "adm-table-wrap" },
+                              React.createElement("table", { className: "adm-table" },
+                                React.createElement("thead", null,
+                                  React.createElement("tr", null, React.createElement("th", null, "Record Summary"), React.createElement("th", null, "Details"), React.createElement("th", null, "Added"), React.createElement("th", { className: "adm-ta-r" }, "Actions"))
+                                ),
+                                React.createElement("tbody", null,
+                                  recsForActiveType.map(function (r) {
+                                    var p = r.payload || {};
+                                    var summary = p.name || p.course || p.vessel_name || p.clinic || p.transaction_name || p.vaccine || p.level || p.reference_no || r.record_type;
+                                    var meta = Object.keys(p).filter(function (k) {
+                                      return p[k] && k !== "updated_at" && k !== "signed_certificate_data";
+                                    }).slice(0, 5).map(function (k) { return k + ": " + p[k]; }).join(" · ");
+                                    return React.createElement("tr", { key: r.id, className: st.userEditingRecordId === r.id ? "adm-row-editing" : "" },
+                                      React.createElement("td", { className: "adm-cell-strong" }, summary),
+                                      React.createElement("td", { className: "adm-cell-muted" }, meta),
+                                      React.createElement("td", { className: "adm-mono" }, fmtDate(r.created_at)),
+                                      React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                        p.signed_certificate_data
+                                          ? React.createElement("a", {
+                                              href: p.signed_certificate_data,
+                                              download: p.signed_certificate_name || "signed-certificate",
+                                              title: "Download Signed Certificate",
+                                              className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                              style: { marginRight: "6px" }
+                                            }, ICONS.download(14))
+                                          : null,
+                                        React.createElement("button", {
+                                          type: "button",
+                                          title: "Edit Record",
+                                          className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                          onClick: function () {
+                                            var merged = Object.assign({}, defaultRecordPayload(r.record_type), p);
+                                            if (r.record_type === "vaccination_record") merged = normalizeVacAdminPayload(merged);
+                                            if (r.record_type === "medical_record") merged = normalizeMedicalAdminPayload(merged);
+                                            if (r.record_type === "service_record") merged = normalizeServiceAdminPayload(merged);
+                                            self.setState({
+                                              userEditingRecordId: r.id,
+                                              userRecordType: r.record_type,
+                                              userRecordForm: merged
+                                            });
+                                          }
+                                        }, ICONS.edit(14), React.createElement("span", null, "Edit")),
+                                        React.createElement("button", {
+                                          type: "button",
+                                          title: "Remove Record",
+                                          className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                          onClick: function () {
+                                            self.setState({
+                                              confirmModal: {
+                                                title: "Remove User Record",
+                                                body: "Delete this " + r.record_type + " record from " + fullNameOf(du) + "?",
+                                                url: "/api/admin/records/" + encodeURIComponent(r.id),
+                                                onDone: function () { self.openUserDetail(du.id, activeRecType); }
+                                              }
+                                            });
+                                          }
+                                        }, ICONS.trash(14))
+                                      )
+                                    );
+                                  })
+                                )
+                              )
+                            )
+                      )
+                  : null
+              );
+            })()
+          : null,
+
+        /* ====== VIEW 3: VERIFIED CERTIFICATES DATABASE ====== */
+        st.section === "certificates"
+          ? React.createElement("div", { className: "adm-content" },
+              React.createElement("div", { className: "adm-panel" },
+                React.createElement("div", { className: "adm-toolbar" },
+                  React.createElement("div", { className: "adm-searchbox" },
+                    ICONS.search(15),
+                    React.createElement("input", {
+                      type: "text",
+                      value: st.certsQuery,
+                      placeholder: "Search serial number, certificate no., seafarer name, capacity...",
+                      onChange: function (ev) { self.setState({ certsQuery: ev.target.value }); }
+                    })
+                  ),
+                  React.createElement("div", { className: "adm-seg" },
+                    ["ALL", "VALID", "ON HOLD", "EXPIRED"].map(function (s) {
+                      return React.createElement("button", {
+                        key: s,
+                        type: "button",
+                        className: st.certsStatusFilter === s ? "active" : "",
+                        onClick: function () { self.setState({ certsStatusFilter: s }); }
+                      }, s);
+                    })
+                  )
+                ),
+                st.loading
+                  ? React.createElement("div", { className: "adm-loading" }, "Loading verified certificates...")
+                  : filteredCerts.length === 0
+                    ? React.createElement("div", { className: "adm-empty" }, ICONS.certs(28), React.createElement("p", null, "No certificates match your search."))
+                    : React.createElement("div", { className: "adm-table-wrap" },
+                        React.createElement("table", { className: "adm-table" },
+                          React.createElement("thead", null,
+                            React.createElement("tr", null,
+                              React.createElement("th", null, "Holder"),
+                              React.createElement("th", null, "Serial / Cert No."),
+                              React.createElement("th", null, "Capacity & Regulation"),
+                              React.createElement("th", null, "Issue · Expiry"),
+                              React.createElement("th", null, "Status"),
+                              React.createElement("th", { className: "adm-ta-r" }, "Actions")
+                            )
+                          ),
+                          React.createElement("tbody", null,
+                            filteredCerts.map(function (c) {
+                              var imgSrc = c.photo || c.image_url || c.document_url || "/officer_image/adamu.png";
+                              return React.createElement("tr", { key: c.id },
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-user-cell" },
+                                    React.createElement("img", { src: imgSrc, alt: c.full_name, className: "adm-avatar-sm", referrerPolicy: "no-referrer" }),
+                                    React.createElement("div", null,
+                                      React.createElement("div", { className: "adm-cell-strong" }, c.full_name),
+                                      React.createElement("div", { className: "adm-cell-muted" }, c.level_of_responsibility || "Operational")
+                                    )
+                                  )
+                                ),
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-mono adm-cell-strong" }, c.serial_number),
+                                  React.createElement("div", { className: "adm-mono adm-cell-muted" }, c.certificate_no || c.certificate_number || "-")
+                                ),
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-cell-strong" }, c.capacity || c.title_of_certificate || "-"),
+                                  React.createElement("div", { className: "adm-cell-muted" }, c.regulation_no || c.certificate_type || "-")
+                                ),
+                                React.createElement("td", { className: "adm-mono" }, (c.issue_date || "-") + " · " + (c.expiry_date || "-")),
+                                React.createElement("td", null, React.createElement("span", { className: statusClass(c.status) }, c.status || "VALID")),
+                                React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                    onClick: function () { self.setState({ showCertModal: true, certEditingId: c.id, certForm: defaultCertForm(c) }); }
+                                  }, ICONS.edit(14), React.createElement("span", null, "Edit")),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                    onClick: function () {
+                                      self.setState({
+                                        confirmModal: {
+                                          title: "Delete Verified Certificate",
+                                          body: "Remove certificate " + c.serial_number + " (" + c.full_name + ") from the public verification database?",
+                                          url: "/api/admin/certificates/" + encodeURIComponent(c.id),
+                                          onDone: function () { self.loadSectionData("certificates"); }
+                                        }
+                                      });
+                                    }
+                                  }, ICONS.trash(14))
+                                )
+                              );
+                            })
+                          )
+                        )
+                      )
+              )
+            )
+          : null,
+
+        /* ====== VIEW 4: GLOBAL DOCUMENTS VAULT ====== */
+        st.section === "documents"
+          ? React.createElement("div", { className: "adm-content" },
+              React.createElement("div", { className: "adm-panel" },
+                React.createElement("div", { className: "adm-toolbar" },
+                  React.createElement("div", { className: "adm-searchbox" },
+                    ICONS.search(15),
+                    React.createElement("input", {
+                      type: "text",
+                      value: st.docsQuery,
+                      placeholder: "Search documents by label, file name, user name, email, or SRN...",
+                      onChange: function (ev) { self.setState({ docsQuery: ev.target.value }); }
+                    })
+                  )
+                ),
+                st.loading
+                  ? React.createElement("div", { className: "adm-loading" }, "Loading documents vault...")
+                  : filteredGlobalDocs.length === 0
+                    ? React.createElement("div", { className: "adm-empty" }, ICONS.docs(28), React.createElement("p", null, "No documents uploaded yet."))
+                    : React.createElement("div", { className: "adm-table-wrap" },
+                        React.createElement("table", { className: "adm-table" },
+                          React.createElement("thead", null,
+                            React.createElement("tr", null, React.createElement("th", null, "Document Label"), React.createElement("th", null, "Owner"), React.createElement("th", null, "File"), React.createElement("th", null, "Uploaded"), React.createElement("th", { className: "adm-ta-r" }, "Actions"))
+                          ),
+                          React.createElement("tbody", null,
+                            filteredGlobalDocs.map(function (d) {
+                              return React.createElement("tr", { key: d.id },
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-cell-strong" }, d.label),
+                                  React.createElement("div", { className: "adm-cell-muted" }, d.description || "-")
+                                ),
+                                React.createElement("td", null,
+                                  React.createElement("div", { className: "adm-cell-strong" }, d.user_name || d.user_email),
+                                  React.createElement("div", { className: "adm-cell-muted adm-mono" }, d.user_email + (d.user_srn ? " · SRN " + d.user_srn : ""))
+                                ),
+                                React.createElement("td", { className: "adm-mono" }, d.file_name || "-"),
+                                React.createElement("td", { className: "adm-mono" }, fmtDate(d.created_at)),
+                                React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                  React.createElement("button", { type: "button", title: "Preview Document", className: "adm-btn adm-btn-sm adm-btn-ghost", onClick: function () { self.handlePreviewDocument(d.id); } }, ICONS.eye(14)),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    title: "Edit Document",
+                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                    onClick: function () {
+                                      self.setState({
+                                        showUserDocModal: true,
+                                        userDocEditingId: d.id,
+                                        userDocTargetId: d.user_id,
+                                        userDocTargetName: d.user_name || d.user_email,
+                                        userDocForm: {
+                                          label: d.label || "",
+                                          description: d.description || "",
+                                          file_name: d.file_name || "",
+                                          file_data: "",
+                                          file_type: d.file_type || ""
+                                        }
+                                      });
+                                    }
+                                  }, ICONS.edit(14)),
+                                  React.createElement("button", { type: "button", className: "adm-btn adm-btn-sm adm-btn-ghost", onClick: function () { self.openUserDetail(d.user_id, "documents"); } }, "User"),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                    onClick: function () {
+                                      self.setState({
+                                        confirmModal: {
+                                          title: "Delete Document",
+                                          body: "Remove \"" + d.label + "\" permanently from Supabase?",
+                                          url: "/api/admin/documents/" + encodeURIComponent(d.id),
+                                          onDone: function () { self.loadSectionData("documents"); }
+                                        }
+                                      });
+                                    }
+                                  }, ICONS.trash(14))
+                                )
+                              );
+                            })
+                          )
+                        )
+                      )
+              )
+            )
+          : null,
+
+        /* ====== VIEW 5: EXAMINATION SCHEDULES CALENDAR ====== */
+        st.section === "schedules"
+          ? React.createElement("div", { className: "adm-content" },
+              React.createElement("div", { className: "adm-panel" },
+                React.createElement("div", { className: "adm-toolbar" },
+                  React.createElement("div", { className: "adm-searchbox" },
+                    ICONS.search(15),
+                    React.createElement("input", {
+                      type: "text",
+                      value: st.examQuery,
+                      placeholder: "Search by date, venue, department, category, or time...",
+                      onChange: function (ev) { self.setState({ examQuery: ev.target.value }); }
+                    })
+                  ),
+                  React.createElement("div", { className: "adm-seg" },
+                    ["ALL", "MANILA", "CEBU", "ILOILO", "DAVAO"].map(function (v) {
+                      return React.createElement("button", {
+                        key: v,
+                        type: "button",
+                        className: st.examVenueFilter === v ? "active" : "",
+                        onClick: function () { self.setState({ examVenueFilter: v }); }
+                      }, v);
+                    })
+                  )
+                ),
+                st.loading
+                  ? React.createElement("div", { className: "adm-loading" }, "Loading examination schedules from Supabase...")
+                  : filteredSchedules.length === 0
+                    ? React.createElement("div", { className: "adm-empty" }, ICONS.calendar(28), React.createElement("p", null, "No matching examination schedules found."))
+                    : React.createElement("div", { className: "adm-table-wrap" },
+                        React.createElement("table", { className: "adm-table" },
+                          React.createElement("thead", null,
+                            React.createElement("tr", null,
+                              React.createElement("th", null, "Date"),
+                              React.createElement("th", null, "Venue"),
+                              React.createElement("th", null, "Time Window"),
+                              React.createElement("th", null, "Slots & Category"),
+                              React.createElement("th", null, "Program / Dept"),
+                              React.createElement("th", null, "+More Badge"),
+                              React.createElement("th", { className: "adm-ta-r" }, "Actions")
+                            )
+                          ),
+                          React.createElement("tbody", null,
+                            filteredSchedules.map(function (s) {
+                              var vKey = String(s.venue || "MANILA").trim().toLowerCase();
+                              return React.createElement("tr", { key: s.id },
+                                React.createElement("td", { className: "adm-mono adm-cell-strong" }, fmtDate(s.schedule_date)),
+                                React.createElement("td", null,
+                                  React.createElement("span", { className: "adm-venue-pill adm-venue-" + vKey }, String(s.venue || "MANILA").toUpperCase())
+                                ),
+                                React.createElement("td", { className: "adm-mono" }, s.period_time || "8 - 12 AM"),
+                                React.createElement("td", null, "Slot " + Number(s.available || 0) + " " + String(s.category || "REGULAR").toUpperCase()),
+                                React.createElement("td", { className: "adm-cell-strong" }, String(s.department || "DECK").toUpperCase()),
+                                React.createElement("td", { className: "adm-mono" }, Number(s.more_count || 0) > 0 ? ("+" + Number(s.more_count) + " more") : "-"),
+                                React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                    onClick: function () {
+                                      self.setState({ showExamModal: true, examEditingId: s.id, examForm: defaultExamScheduleForm(s) });
+                                    }
+                                  }, ICONS.edit(14), React.createElement("span", null, "Edit")),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                    onClick: function () {
+                                      self.setState({
+                                        confirmModal: {
+                                          title: "Delete Exam Schedule",
+                                          body: "Remove " + String(s.venue || "") + " (" + fmtDate(s.schedule_date) + " · " + (s.department || "") + ") from the portal calendar?",
+                                          url: "/api/admin/exam-schedules/" + encodeURIComponent(s.id),
+                                          onDone: function () {
+                                            self.loadSectionData("schedules");
+                                            if (props.onRefreshPortal) props.onRefreshPortal();
+                                          }
+                                        }
+                                      });
+                                    }
+                                  }, ICONS.trash(14))
+                                )
+                              );
+                            })
+                          )
+                        )
+                      )
+              )
+            )
+          : null
+      ),
+
+      /* ====== MODAL: ADD NEW USER ====== */
+      st.showAddUserModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ showAddUserModal: false }); } },
+            React.createElement("div", { className: "adm-modal-dialog adm-modal-lg" },
+              React.createElement("form", { onSubmit: self.handleCreateUser },
+                React.createElement("div", { className: "adm-modal-head" },
+                  React.createElement("h4", null, "Add New User Account"),
+                  React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ showAddUserModal: false }); } }, "\u00d7")
+                ),
+                React.createElement("div", { className: "adm-modal-body" },
+                  (function () {
+                    var nf = st.newUserForm;
+                    var setNf = function (ev) {
+                      var c = Object.assign({}, nf);
+                      c[ev.target.name] = ev.target.value;
+                      self.setState({ newUserForm: c });
+                    };
+                    return React.createElement("div", { className: "adm-grid-3" },
+                      self.renderField("First Name", "first_name", nf.first_name, setNf, { required: true }),
+                      self.renderField("Middle Name", "middle_name", nf.middle_name, setNf),
+                      self.renderField("Last Name", "last_name", nf.last_name, setNf, { required: true }),
+                      self.renderField("Email Address", "email", nf.email, setNf, { type: "email", required: true }),
+                      self.renderField("Password", "password", nf.password, setNf, { type: "password", required: true, placeholder: "Min 6 characters" }),
+                      self.renderField("Role", "profile_type", nf.profile_type, setNf, { options: [{ value: "SiteUser", label: "SiteUser (Seafarer)" }, { value: "Admin", label: "Admin" }] }),
+                      self.renderField("SRN (Optional)", "srn", nf.srn, setNf, { placeholder: "Auto-generated if blank" }),
+                      self.renderField("SIRB No.", "sirb_no", nf.sirb_no, setNf),
+                      self.renderField("Gender", "gender", nf.gender, setNf, { options: ["MALE", "FEMALE"] }),
+                      self.renderField("Birth Date", "birth_date", nf.birth_date, setNf, { type: "date" }),
+                      self.renderField("Citizenship", "citizenship", nf.citizenship, setNf),
+                      self.renderField("Contact Number", "contact_number", nf.contact_number, setNf),
+                      self.renderField("Department", "department", nf.department, setNf),
+                      self.renderField("Rank", "rank_name", nf.rank_name, setNf),
+                      self.renderField("Manning Agency", "manning_agency", nf.manning_agency, setNf),
+                      self.renderField("Current Address", "current_address", nf.current_address, setNf, { colClass: "adm-field adm-col-span-3" })
+                    );
+                  })()
+                ),
+                React.createElement("div", { className: "adm-modal-foot" },
+                  React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ showAddUserModal: false }); } }, "Cancel"),
+                  React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary" }, st.saving ? "Creating..." : "Create User Account")
+                )
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: ATTACH / EDIT DOCUMENT FOR USER ====== */
+      st.showUserDocModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ showUserDocModal: false, userDocEditingId: null }); } },
+            React.createElement("div", { className: "adm-modal-dialog" },
+              React.createElement("form", { onSubmit: self.handleAttachDocumentSubmit },
+                React.createElement("div", { className: "adm-modal-head" },
+                  React.createElement("h4", null, st.userDocEditingId ? "Edit Uploaded Document" : "Attach Document"),
+                  React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ showUserDocModal: false, userDocEditingId: null }); } }, "\u00d7")
+                ),
+                React.createElement("div", { className: "adm-modal-body" },
+                  st.section === "documents" && !st.userDocEditingId && st.users.length > 0
+                    ? React.createElement("div", { className: "adm-field" },
+                        React.createElement("label", { className: "adm-label" }, "Target User"),
+                        React.createElement("select", {
+                          value: st.userDocTargetId,
+                          className: "adm-input",
+                          onChange: function (ev) {
+                            var found = st.users.filter(function (x) { return x.id === ev.target.value; })[0];
+                            self.setState({ userDocTargetId: ev.target.value, userDocTargetName: found ? fullNameOf(found) : "" });
+                          }
+                        }, st.users.map(function (u) {
+                          return React.createElement("option", { key: u.id, value: u.id }, fullNameOf(u) + " (" + u.email + ")");
+                        }))
+                      )
+                    : React.createElement("div", { className: "adm-target-note" }, "Uploading under user: ", React.createElement("strong", null, st.userDocTargetName)),
+                  React.createElement("div", { className: "adm-field" },
+                    React.createElement("label", { className: "adm-label" }, "Label"),
+                    React.createElement("input", {
+                      type: "text",
+                      className: "adm-input",
+                      value: st.userDocForm.label,
+                      onChange: function (ev) { self.setState({ userDocForm: Object.assign({}, st.userDocForm, { label: ev.target.value }) }); },
+                      placeholder: "e.g., Passport, COC Certificate, SIRB Copy"
+                    })
+                  ),
+                  React.createElement("div", { className: "adm-field" },
+                    React.createElement("label", { className: "adm-label" }, "Description"),
+                    React.createElement("textarea", {
+                      rows: 3,
+                      className: "adm-input adm-textarea",
+                      value: st.userDocForm.description,
+                      onChange: function (ev) { self.setState({ userDocForm: Object.assign({}, st.userDocForm, { description: ev.target.value }) }); }
+                    })
+                  ),
+                  React.createElement("div", { className: "adm-inline-file" },
+                    React.createElement("label", { className: "adm-btn adm-btn-primary adm-btn-sm adm-file-lbl" },
+                      ICONS.upload(14), React.createElement("span", null, "Select File"),
+                      React.createElement("input", {
+                        type: "file",
+                        style: { display: "none" },
+                        onChange: function (ev) {
+                          var f = ev.target.files && ev.target.files[0];
+                          if (!f) return;
+                          if (f.size > 8 * 1024 * 1024) {
+                            self.notify("error", "Please select a file under 8 MB.");
+                            return;
+                          }
+                          var reader = new FileReader();
+                          reader.onload = function (loadEv) {
+                            self.setState({
+                              userDocForm: Object.assign({}, st.userDocForm, {
+                                file_name: f.name,
+                                label: st.userDocForm.label || f.name,
+                                file_data: (loadEv && loadEv.target && loadEv.target.result) || "",
+                                file_type: f.type || ""
+                              })
+                            });
+                          };
+                          reader.readAsDataURL(f);
+                        }
+                      })
+                    ),
+                    React.createElement("span", { className: "adm-cell-muted" }, st.userDocForm.file_name || "No file selected")
+                  )
+                ),
+                React.createElement("div", { className: "adm-modal-foot" },
+                  React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ showUserDocModal: false, userDocEditingId: null }); } }, "Close"),
+                  React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary" }, st.saving ? "Saving..." : (st.userDocEditingId ? "Update Document" : "Save Document"))
+                )
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: ADD / EDIT VERIFIED CERTIFICATE ====== */
+      st.showCertModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ showCertModal: false }); } },
+            React.createElement("div", { className: "adm-modal-dialog adm-modal-lg" },
+              React.createElement("form", { onSubmit: self.handleSaveCertificate },
+                React.createElement("div", { className: "adm-modal-head" },
+                  React.createElement("h4", null, st.certEditingId ? "Edit Verified Certificate" : "Add Verified Certificate"),
+                  React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ showCertModal: false }); } }, "\u00d7")
+                ),
+                React.createElement("div", { className: "adm-modal-body" },
+                  (function () {
+                    var cf = st.certForm;
+                    var setCf = function (ev) {
+                      var c = Object.assign({}, cf);
+                      c[ev.target.name] = ev.target.value;
+                      self.setState({ certForm: c });
+                    };
+                    return React.createElement("div", { className: "adm-grid-3" },
+                      self.renderField("Serial Number", "serial_number", cf.serial_number, setCf, { required: true }),
+                      self.renderField("Certificate Number", "certificate_no", cf.certificate_no, setCf),
+                      self.renderField("Full Name (Holder)", "full_name", cf.full_name, setCf, { required: true }),
+                      self.renderField("Certificate Type", "certificate_type", cf.certificate_type, setCf),
+                      self.renderField("Title of Certificate", "title_of_certificate", cf.title_of_certificate, setCf, { colClass: "adm-field adm-col-span-2" }),
+                      self.renderField("Function", "function_name", cf.function_name, setCf, { colClass: "adm-field adm-col-span-2" }),
+                      self.renderField("Level of Responsibility", "level_of_responsibility", cf.level_of_responsibility, setCf),
+                      self.renderField("Regulation No.", "regulation_no", cf.regulation_no, setCf),
+                      self.renderField("Capacity", "capacity", cf.capacity, setCf),
+                      self.renderField("Status", "status", cf.status, setCf, { options: ["VALID", "ON HOLD", "EXPIRED", "REVOKED"] }),
+                      self.renderField("Issue Date", "issue_date", cf.issue_date, setCf, { placeholder: "e.g. October 13, 2025" }),
+                      self.renderField("Expiry Date", "expiry_date", cf.expiry_date, setCf, { placeholder: "e.g. October 13, 2030" }),
+                      self.renderField("Revalidation Date", "revalidation_date", cf.revalidation_date, setCf),
+                      self.renderField("Limitations (comma-separated)", "limitations", cf.limitations, setCf, { colClass: "adm-field adm-col-span-2" }),
+                      self.renderField("Remarks", "remarks", cf.remarks, setCf),
+                      React.createElement("div", { className: "adm-field adm-col-span-3" },
+                        React.createElement("label", { className: "adm-label" }, "Officer Portrait (URL or Upload Image)"),
+                        React.createElement("div", { className: "adm-inline-file" },
+                          cf.photo ? React.createElement("img", { src: cf.photo, alt: "Officer", className: "adm-avatar-sm", referrerPolicy: "no-referrer" }) : null,
+                          React.createElement("input", { type: "text", name: "photo", value: cf.photo, onChange: setCf, className: "adm-input" }),
+                          React.createElement("label", { className: "adm-btn adm-btn-ghost adm-btn-sm adm-file-lbl" },
+                            ICONS.upload(13), React.createElement("span", null, "Upload"),
+                            React.createElement("input", { type: "file", accept: "image/*", style: { display: "none" }, onChange: self.handleUploadCertPhoto })
+                          )
+                        )
+                      )
+                    );
+                  })()
+                ),
+                React.createElement("div", { className: "adm-modal-foot" },
+                  React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ showCertModal: false }); } }, "Cancel"),
+                  React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary" }, st.saving ? "Saving..." : (st.certEditingId ? "Update Certificate" : "Add Certificate"))
+                )
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: DOCUMENT PREVIEW ====== */
+      st.previewDoc
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ previewDoc: null }); } },
+            React.createElement("div", { className: "adm-modal-dialog" },
+              React.createElement("div", { className: "adm-modal-head" },
+                React.createElement("h4", null, st.previewDoc.label || "Document Preview"),
+                React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ previewDoc: null }); } }, "\u00d7")
+              ),
+              React.createElement("div", { className: "adm-modal-body" },
+                React.createElement("p", { className: "adm-cell-muted" }, "File: ", st.previewDoc.file_name || "No attachment", " · ", st.previewDoc.description || "No remarks"),
+                st.previewDoc.file_data
+                  ? (st.previewDoc.file_data.indexOf("data:image/") === 0
+                      ? React.createElement("img", { src: st.previewDoc.file_data, alt: st.previewDoc.label, className: "adm-preview-img" })
+                      : React.createElement("div", { className: "adm-preview-box" },
+                          React.createElement("p", null, "Binary file ready for download (" + (st.previewDoc.file_type || "document") + ")."),
+                          React.createElement("a", { href: st.previewDoc.file_data, download: st.previewDoc.file_name || "document", className: "adm-btn adm-btn-primary adm-btn-sm" },
+                            ICONS.download(14), React.createElement("span", null, "Download File")
+                          )
+                        ))
+                  : React.createElement("div", { className: "adm-preview-box" }, "Metadata-only record (no file payload attached).")
+              ),
+              React.createElement("div", { className: "adm-modal-foot" },
+                st.previewDoc.file_data
+                  ? React.createElement("a", { href: st.previewDoc.file_data, download: st.previewDoc.file_name || "document", className: "adm-btn adm-btn-primary adm-btn-sm" }, ICONS.download(14), React.createElement("span", null, "Download"))
+                  : null,
+                React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ previewDoc: null }); } }, "Close")
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: ADD / EDIT EXAM SCHEDULE ====== */
+      st.showExamModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ showExamModal: false }); } },
+            React.createElement("div", { className: "adm-modal-dialog" },
+              React.createElement("form", { onSubmit: self.handleSaveExamSchedule },
+                React.createElement("div", { className: "adm-modal-head" },
+                  React.createElement("h4", null, st.examEditingId ? "Edit Examination Schedule" : "Add Examination Schedule"),
+                  React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ showExamModal: false }); } }, "\u00d7")
+                ),
+                React.createElement("div", { className: "adm-modal-body" },
+                  (function () {
+                    var ef = st.examForm;
+                    var setEf = function (ev) {
+                      var c = Object.assign({}, ef);
+                      c[ev.target.name] = ev.target.value;
+                      self.setState({ examForm: c });
+                    };
+                    return React.createElement("div", { className: "adm-grid-2" },
+                      self.renderField("Schedule Date", "schedule_date", ef.schedule_date, setEf, { type: "date", required: true }),
+                      self.renderField("Venue", "venue", ef.venue, setEf, { options: ["MANILA", "CEBU", "ILOILO", "DAVAO"] }),
+                      self.renderField("Time Period", "period_time", ef.period_time, setEf, { placeholder: "e.g., 8 - 12 AM", required: true }),
+                      self.renderField("Department / Program", "department", ef.department, setEf, { options: ["DECK", "ENGINE", "GMDSS", "RATING"] }),
+                      self.renderField("Available Slots", "available", String(ef.available), setEf, { type: "number" }),
+                      self.renderField("Category", "category", ef.category, setEf, { options: ["REGULAR", "SPECIAL", "RETAKE"] }),
+                      self.renderField("+More Badge Count", "more_count", String(ef.more_count), setEf, { type: "number", colClass: "adm-field adm-col-span-2" })
+                    );
+                  })()
+                ),
+                React.createElement("div", { className: "adm-modal-foot" },
+                  React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ showExamModal: false }); } }, "Cancel"),
+                  React.createElement("button", { type: "submit", disabled: st.saving, className: "adm-btn adm-btn-primary" }, st.saving ? "Saving..." : (st.examEditingId ? "Update Schedule" : "Add Schedule"))
+                )
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: DELETE CONFIRMATION ====== */
+      st.confirmModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ confirmModal: null }); } },
+            React.createElement("div", { className: "adm-modal-dialog adm-modal-sm" },
+              React.createElement("div", { className: "adm-modal-head" },
+                React.createElement("h4", null, st.confirmModal.title),
+                React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ confirmModal: null }); } }, "\u00d7")
+              ),
+              React.createElement("div", { className: "adm-modal-body" },
+                React.createElement("p", { className: "adm-confirm-text" }, st.confirmModal.body)
+              ),
+              React.createElement("div", { className: "adm-modal-foot" },
+                React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ confirmModal: null }); } }, "Cancel"),
+                React.createElement("button", { type: "button", className: "adm-btn adm-btn-danger", onClick: self.executeConfirmAction }, "Confirm Delete")
+              )
+            )
+          )
+        : null
+    );
+  };
+
+  Object.defineProperty(window, "MarinaAdminConsole", {
+    configurable: true,
+    enumerable: true,
+    get: function () {
+      if (!window.__MARINA_REACT__ || !window.__MARINA_REACT__.Component) return null;
+      ensureReactBase();
+      return AdminConsole;
+    }
+  });
+})();
