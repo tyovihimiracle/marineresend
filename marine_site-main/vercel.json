@@ -25,6 +25,7 @@
   ],
   "rewrites": [
     { "source": "/auth", "destination": "/api/index?__vpath=/auth" },
+    { "source": "/activate-account", "destination": "/api/index?__vpath=/activate-account" },
     { "source": "/ste/:path*", "destination": "/api/index?__vpath=/ste/:path*" },
     { "source": "/pub/:path*", "destination": "/api/index?__vpath=/pub/:path*" },
     { "source": "/api/((?!index$).*)", "destination": "/api/index?__vpath=/api/$1" },

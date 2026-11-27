@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -6,6 +6,9 @@ import https from 'https';
 import crypto from 'crypto';
 import querystring from 'querystring';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config({ path: path.resolve(process.cwd(), 'marine_site-main', '.env') });
 
 const app = express();
 const PORT = 3000;
@@ -1448,21 +1451,27 @@ const handleRegister = async (req: Request, res: Response) => {
 
     if (welcomeResult.reason === 'resend_sandbox_recipient_unverified') {
       const allowedEmail = welcomeResult.sandboxOwnerEmail || 'your Resend account email';
+      const msg = `Activation email could not be sent to ${email}. Resend is in sandbox mode and only delivers to ${allowedEmail} until you verify a custom domain at resend.com/domains and set RESEND_FROM.`;
       return res.status(422).json({
-        message: `Activation email could not be sent to ${email}. Resend is in sandbox mode and only delivers to ${allowedEmail} until you verify a custom domain at resend.com/domains and set RESEND_FROM.`,
+        message: msg,
+        errors: { email: msg },
         welcome_email: welcomeResult,
       });
     }
 
     if (welcomeResult.reason === 'resend_not_configured') {
-      return res.status(503).json({
-        message: 'Email service is not configured (RESEND_API_KEY is missing). Unable to send activation email.',
+      const msg = 'Email service is not configured (RESEND_API_KEY is missing). Unable to send activation email.';
+      return res.status(400).json({
+        message: msg,
+        errors: { email: msg },
         welcome_email: welcomeResult,
       });
     }
 
-    return res.status(502).json({
-      message: `Unable to send activation email to ${email} (${welcomeResult.reason || 'email service error'}). Please try again.`,
+    const errMsg = `Unable to send activation email to ${email} (${welcomeResult.reason || 'email service error'}). Please try again.`;
+    return res.status(400).json({
+      message: errMsg,
+      errors: { email: errMsg },
       welcome_email: welcomeResult,
     });
   }
@@ -1831,12 +1840,16 @@ app.post(['/pub/resend_verification', '/pub/verify'], async (req: Request, res: 
   if (!sendResult.sent) {
     if (sendResult.reason === 'resend_sandbox_recipient_unverified') {
       const allowedEmail = sendResult.sandboxOwnerEmail || 'your Resend account email';
+      const msg = `Activation email could not be sent to ${email}. Resend is in sandbox mode and only delivers to ${allowedEmail} until a custom domain is verified at resend.com/domains.`;
       return res.status(422).json({
-        message: `Activation email could not be sent to ${email}. Resend is in sandbox mode and only delivers to ${allowedEmail} until a custom domain is verified at resend.com/domains.`,
+        message: msg,
+        errors: { email: msg },
       });
     }
-    return res.status(502).json({
-      message: `Failed to send activation email to ${email} (${sendResult.reason || 'email service error'}).`,
+    const errMsg = `Failed to send activation email to ${email} (${sendResult.reason || 'email service error'}).`;
+    return res.status(400).json({
+      message: errMsg,
+      errors: { email: errMsg },
     });
   }
 
@@ -3520,12 +3533,22 @@ if (!isServerless) {
   }
   app.get('*', (_req, res) => {
     const distIndex = path.join(distPath, 'index.html');
+    const baseIndex = path.join(BASE_DIR, 'index.html');
     if (fs.existsSync(distIndex)) {
-      res.sendFile(distIndex);
-    } else {
-      res.sendFile(path.join(BASE_DIR, 'index.html'));
+      return res.sendFile(distIndex);
     }
+    if (fs.existsSync(baseIndex)) {
+      return res.sendFile(baseIndex);
+    }
+    return res.status(404).json({ message: 'Route not found.' });
   });
 }
+
+app.use((err: any, _req: Request, res: Response, _next: any) => {
+  console.error('[Express error]', err?.message || err);
+  if (!res.headersSent) {
+    res.status(500).json({ message: 'Internal server error.' });
+  }
+});
 
 export default app;

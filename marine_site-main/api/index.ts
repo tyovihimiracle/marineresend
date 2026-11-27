@@ -1,4 +1,4 @@
-import app from '../server';
+import app from '../server.js';
 
 export default function handler(req: any, res: any) {
   try {
@@ -17,5 +17,12 @@ export default function handler(req: any, res: any) {
     req._body = true;
   }
 
-  return app(req, res);
+  try {
+    return app(req, res);
+  } catch (err: any) {
+    console.error('[Vercel API handler error]', err?.message || err);
+    if (!res.headersSent) {
+      res.status(500).json({ message: 'Server error while handling request.' });
+    }
+  }
 }
