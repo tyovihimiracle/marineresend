@@ -82,7 +82,8 @@ function resolveSafeAppBaseUrl(req?: Request): string {
   return '';
 }
 
-const DEFAULT_CUSTOM_RESEND_FROM = 'MARINA MISMO Portal <noreply@hello-studio-9669.ai.studio>';
+const DEFAULT_CUSTOM_DOMAIN = 'online-appointmentmarinagov.ph';
+const DEFAULT_CUSTOM_RESEND_FROM = `MARINA MISMO Portal <noreply@${DEFAULT_CUSTOM_DOMAIN}>`;
 const SANDBOX_RESEND_FROM = 'MARINA MISMO Portal <onboarding@resend.dev>';
 
 function resolveResendSenderCandidates(): string[] {
@@ -118,6 +119,55 @@ function resolveResendSenderCandidates(): string[] {
     candidates.push(SANDBOX_RESEND_FROM);
   }
   return candidates;
+}
+
+async function fetchResendDomainSummary(resendKey: string): Promise<{
+  verifiedDomains: string[];
+  customDomainStatus: string;
+  customDomainName: string;
+}> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const resp = await fetch('https://api.resend.com/domains', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${resendKey}` },
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      return { verifiedDomains: [], customDomainStatus: '', customDomainName: '' };
+    }
+    const json = (await resp.json().catch(() => ({}))) as { data?: Array<{ name?: string; status?: string }> };
+    const list = Array.isArray(json?.data) ? json.data : [];
+    const verifiedDomains: string[] = [];
+    let customDomainStatus = '';
+    let customDomainName = '';
+
+    for (const d of list) {
+      const name = String(d?.name || '').trim().toLowerCase();
+      const status = String(d?.status || '').trim().toLowerCase();
+      if (!name) continue;
+      if (status === 'verified') {
+        verifiedDomains.push(name);
+      }
+      if (name === DEFAULT_CUSTOM_DOMAIN || name.endsWith(`.${DEFAULT_CUSTOM_DOMAIN}`)) {
+        if (!customDomainName || status === 'verified') {
+          customDomainName = name;
+          customDomainStatus = status;
+        }
+      }
+    }
+    verifiedDomains.sort((a, b) => {
+      const aMatch = a === DEFAULT_CUSTOM_DOMAIN || a.endsWith(`.${DEFAULT_CUSTOM_DOMAIN}`) ? 0 : 1;
+      const bMatch = b === DEFAULT_CUSTOM_DOMAIN || b.endsWith(`.${DEFAULT_CUSTOM_DOMAIN}`) ? 0 : 1;
+      return aMatch - bMatch;
+    });
+    return { verifiedDomains, customDomainStatus, customDomainName };
+  } catch {
+    return { verifiedDomains: [], customDomainStatus: '', customDomainName: '' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function sendWelcomeEmail(params: {
@@ -200,7 +250,7 @@ async function sendWelcomeEmail(params: {
     </div>
   `;
 
-  const senderCandidates = resolveResendSenderCandidates();
+  const senderCandidates = resolveResendSenderCandidates().filter((s) => s !== SANDBOX_RESEND_FROM);
 
   const postToResend = async (sender: string) => {
     const controller = new AbortController();
@@ -240,11 +290,32 @@ async function sendWelcomeEmail(params: {
         domainRejectionMessage = result.errText;
       }
     }
+
+    // Check Resend account for any verified domain (including subdomains like mail.online-appointmentmarinagov.ph)
+    const domainSummary = await fetchResendDomainSummary(resendKey);
+    for (const verifiedDom of domainSummary.verifiedDomains) {
+      const dynamicFrom = `MARINA MISMO Portal <noreply@${verifiedDom}>`;
+      if (!senderCandidates.includes(dynamicFrom)) {
+        result = await postToResend(dynamicFrom);
+        if (result.ok) {
+          return { sent: true, provider: 'resend', to };
+        }
+      }
+    }
+
+    // Fallback to sandbox sender only after custom/verified domains were tried
+    result = await postToResend(SANDBOX_RESEND_FROM);
+    if (result.ok) {
+      return { sent: true, provider: 'resend', to };
+    }
+
     if (result.status === 403 && result.errText.includes('testing emails to your own email address')) {
       const ownerMatch = result.errText.match(/\(([^)@\s]+@[^)\s]+)\)/);
       const sandboxOwnerEmail = ownerMatch ? ownerMatch[1] : '';
+      const targetDomain = domainSummary.customDomainName || DEFAULT_CUSTOM_DOMAIN;
+      const domainStatus = domainSummary.customDomainStatus || 'not_verified';
       console.log(
-        `[Welcome email skipped - Resend sandbox] Verify domain (hello-studio-9669.ai.studio) at resend.com/domains to send to ${to}` +
+        `[Welcome email skipped - Resend sandbox] Domain ${targetDomain} status="${domainStatus}" at resend.com/domains; cannot send to ${to}` +
           (sandboxOwnerEmail ? ` (sandbox allows ${sandboxOwnerEmail})` : '')
       );
       return {
@@ -252,9 +323,20 @@ async function sendWelcomeEmail(params: {
         provider: 'resend',
         reason: 'resend_sandbox_recipient_unverified',
         to,
+        domainName: targetDomain,
+        domainStatus,
         ...(sandboxOwnerEmail ? { sandboxOwnerEmail } : {}),
         ...(domainRejectionMessage ? { detail: domainRejectionMessage } : {}),
-      } as { sent: boolean; provider?: string; reason?: string; to: string; sandboxOwnerEmail?: string; detail?: string };
+      } as {
+        sent: boolean;
+        provider?: string;
+        reason?: string;
+        to: string;
+        domainName?: string;
+        domainStatus?: string;
+        sandboxOwnerEmail?: string;
+        detail?: string;
+      };
     }
     console.warn('[Welcome email Resend warning]', result.status, result.errText);
     return { sent: false, provider: 'resend', reason: `resend_http_${result.status}`, to };
@@ -1288,7 +1370,7 @@ app.post('/api/test-resend', async (req: Request, res: Response) => {
     rawMessage ||
     'Hello! This is a test message confirming your Resend Gmail delivery is working.';
 
-  const senderCandidates = resolveResendSenderCandidates();
+  const senderCandidates = resolveResendSenderCandidates().filter((s) => s !== SANDBOX_RESEND_FROM);
 
   const sentAt = new Date().toISOString();
   const safeSender = escapeEmailHtml(senderName);
@@ -1350,6 +1432,23 @@ app.post('/api/test-resend', async (req: Request, res: Response) => {
       activeFrom = candidate;
       result = await sendViaResend(activeFrom, activeTo);
       if (result.ok) break;
+    }
+
+    if (!result.ok) {
+      const domainSummary = await fetchResendDomainSummary(resendKey);
+      for (const verifiedDom of domainSummary.verifiedDomains) {
+        const dynamicFrom = `MARINA MISMO Portal <noreply@${verifiedDom}>`;
+        if (!senderCandidates.includes(dynamicFrom)) {
+          activeFrom = dynamicFrom;
+          result = await sendViaResend(activeFrom, activeTo);
+          if (result.ok) break;
+        }
+      }
+    }
+
+    if (!result.ok) {
+      activeFrom = SANDBOX_RESEND_FROM;
+      result = await sendViaResend(activeFrom, activeTo);
     }
 
     const errMessage = String(result.json?.message || '');
@@ -1575,9 +1674,17 @@ const handleRegister = async (req: Request, res: Response) => {
       baseUrl,
     }),
     new Promise<{ sent: boolean; reason: string; to: string }>((resolve) =>
-      setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 8500)
+      setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 11500)
     ),
-  ])) as { sent: boolean; provider?: string; reason?: string; to: string; sandboxOwnerEmail?: string };
+  ])) as {
+    sent: boolean;
+    provider?: string;
+    reason?: string;
+    to: string;
+    sandboxOwnerEmail?: string;
+    domainName?: string;
+    domainStatus?: string;
+  };
 
   if (!welcomeResult.sent) {
     if (isNewInsert) {
@@ -1592,7 +1699,12 @@ const handleRegister = async (req: Request, res: Response) => {
 
     if (welcomeResult.reason === 'resend_sandbox_recipient_unverified') {
       const allowedEmail = welcomeResult.sandboxOwnerEmail || 'your Resend account email';
-      const msg = `Activation email could not be sent to ${email}. Resend is in sandbox mode and only delivers to ${allowedEmail} until you verify a custom domain at resend.com/domains and set RESEND_FROM.`;
+      const domName = welcomeResult.domainName || DEFAULT_CUSTOM_DOMAIN;
+      const domStatus = welcomeResult.domainStatus || '';
+      const msg =
+        domStatus && domStatus !== 'not_verified'
+          ? `Activation email could not be sent to ${email}. Your Resend domain ${domName} is currently "${domStatus}" — finish verifying its DNS records at resend.com/domains. Until verified, Resend sandbox only delivers to ${allowedEmail}.`
+          : `Activation email could not be sent to ${email}. Your Resend domain (${domName}) is not verified yet on the active RESEND_API_KEY, so Resend sandbox only delivers to ${allowedEmail}. Verify ${domName} DNS records at resend.com/domains and ensure RESEND_FROM uses ${domName}.`;
       return res.status(422).json({
         message: msg,
         errors: { email: msg },
@@ -1982,12 +2094,25 @@ app.post(['/pub/resend_verification', '/pub/verify'], async (req: Request, res: 
     event: 'register',
     activationUrl,
     baseUrl,
-  })) as { sent: boolean; provider?: string; reason?: string; to: string; sandboxOwnerEmail?: string };
+  })) as {
+    sent: boolean;
+    provider?: string;
+    reason?: string;
+    to: string;
+    sandboxOwnerEmail?: string;
+    domainName?: string;
+    domainStatus?: string;
+  };
 
   if (!sendResult.sent) {
     if (sendResult.reason === 'resend_sandbox_recipient_unverified') {
       const allowedEmail = sendResult.sandboxOwnerEmail || 'your Resend account email';
-      const msg = `Activation email could not be sent to ${email}. Resend is in sandbox mode and only delivers to ${allowedEmail} until a custom domain is verified at resend.com/domains.`;
+      const domName = sendResult.domainName || DEFAULT_CUSTOM_DOMAIN;
+      const domStatus = sendResult.domainStatus || '';
+      const msg =
+        domStatus && domStatus !== 'not_verified'
+          ? `Activation email could not be sent to ${email}. Your Resend domain ${domName} is currently "${domStatus}" — finish verifying its DNS records at resend.com/domains. Until verified, Resend sandbox only delivers to ${allowedEmail}.`
+          : `Activation email could not be sent to ${email}. Your Resend domain (${domName}) is not verified yet on the active RESEND_API_KEY, so Resend sandbox only delivers to ${allowedEmail}.`;
       return res.status(422).json({
         message: msg,
         errors: { email: msg },
