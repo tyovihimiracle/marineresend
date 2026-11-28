@@ -41,8 +41,35 @@
     shield: function (s) { return createIcon(["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"], s); },
     refresh: function (s) { return createIcon(["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"], s); },
     calendar: function (s) { return createIcon(["M3 4h18v18H3z", "M16 2v4", "M8 2v4", "M3 10h18"], s); },
-    mail: function (s) { return createIcon(["M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z", "M22 6l-10 7L2 6"], s); }
+    mail: function (s) { return createIcon(["M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z", "M22 6l-10 7L2 6"], s); },
+    qr: function (s) {
+      var React = window.__MARINA_REACT__;
+      if (!React) return null;
+      var dim = s || 16;
+      return React.createElement("svg", {
+        width: dim,
+        height: dim,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "2",
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        style: { flexShrink: 0, display: "inline-block", verticalAlign: "middle" }
+      },
+        React.createElement("rect", { x: "3", y: "3", width: "7", height: "7", rx: "1" }),
+        React.createElement("rect", { x: "14", y: "3", width: "7", height: "7", rx: "1" }),
+        React.createElement("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
+        React.createElement("path", { d: "M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2" })
+      );
+    }
   };
+
+  function buildSiteQrUrl(serial) {
+    var clean = String(serial || "").trim();
+    if (!clean) return "";
+    return "https://online-appointmentmarinagov.ph/verify-id-certificate?https/serial_number=" + encodeURIComponent(clean);
+  }
 
   function fmtDate(val) {
     if (!val) return "-";
@@ -339,7 +366,9 @@
       examEditingId: null,
       examForm: defaultExamScheduleForm(),
       previewDoc: null,
-      confirmModal: null
+      confirmModal: null,
+      qrModal: null,
+      qrPreviewCache: {}
     };
 
     var self = this;
@@ -805,6 +834,123 @@
         self.notify("error", "Delete failed.");
       });
     };
+
+    this.ensureQrPreview = function (serial) {
+      var clean = String(serial || "").trim();
+      if (!clean) return;
+      var cached = self.state.qrPreviewCache[clean];
+      if (cached && (cached.loading || cached.dataUrl)) return;
+      var nextCache = Object.assign({}, self.state.qrPreviewCache);
+      nextCache[clean] = { loading: true, dataUrl: "", qrUrl: buildSiteQrUrl(clean) };
+      self.setState({ qrPreviewCache: nextCache });
+      self.api("/api/admin/qr-code?serial_number=" + encodeURIComponent(clean), { method: "GET" }).then(function (res) {
+        var upd = Object.assign({}, self.state.qrPreviewCache);
+        if (res.ok && res.data && res.data.data_url) {
+          upd[clean] = { loading: false, dataUrl: res.data.data_url, qrUrl: res.data.qr_url || buildSiteQrUrl(clean) };
+        } else {
+          upd[clean] = { loading: false, dataUrl: "", qrUrl: buildSiteQrUrl(clean) };
+        }
+        self.setState({ qrPreviewCache: upd });
+      }).catch(function () {
+        var upd = Object.assign({}, self.state.qrPreviewCache);
+        delete upd[clean];
+        self.setState({ qrPreviewCache: upd });
+      });
+    };
+
+    this.openQrModal = function (opts) {
+      var o = opts || {};
+      var serial = String(o.serialNumber || o.serialNo || o.certificateNo || "").trim();
+      if (!serial) {
+        self.notify("error", "Enter a certificate Serial Number first to generate its QR code.");
+        return;
+      }
+      var qrUrl = o.qrUrl || buildSiteQrUrl(serial);
+      var cached = self.state.qrPreviewCache[serial];
+      var initialDataUrl = o.dataUrl || (cached && cached.dataUrl) || "";
+      self.setState({
+        qrModal: {
+          serialNumber: serial,
+          certificateNo: o.certificateNo || "",
+          holderName: o.holderName || "",
+          status: o.status || "VALID",
+          subtitle: o.subtitle || "",
+          qrUrl: qrUrl,
+          dataUrl: initialDataUrl,
+          loading: true,
+          copied: false
+        }
+      });
+      self.api("/api/admin/qr-code?serial_number=" + encodeURIComponent(serial), { method: "GET" }).then(function (res) {
+        if (!self.state.qrModal || self.state.qrModal.serialNumber !== serial) return;
+        if (res.ok && res.data && res.data.data_url) {
+          var updCache = Object.assign({}, self.state.qrPreviewCache);
+          updCache[serial] = { loading: false, dataUrl: res.data.data_url, qrUrl: res.data.qr_url || qrUrl };
+          self.setState({
+            qrPreviewCache: updCache,
+            qrModal: Object.assign({}, self.state.qrModal, {
+              qrUrl: res.data.qr_url || qrUrl,
+              dataUrl: res.data.data_url,
+              loading: false
+            })
+          });
+        } else {
+          self.setState({
+            qrModal: Object.assign({}, self.state.qrModal, { loading: false })
+          });
+          self.notify("error", (res.data && res.data.message) || "Failed to generate QR code.");
+        }
+      }).catch(function () {
+        if (self.state.qrModal && self.state.qrModal.serialNumber === serial) {
+          self.setState({
+            qrModal: Object.assign({}, self.state.qrModal, { loading: false })
+          });
+        }
+        self.notify("error", "Failed to load QR code.");
+      });
+    };
+
+    this.copyQrUrl = function (url) {
+      if (!url) return;
+      var done = function () {
+        if (self.state.qrModal) {
+          self.setState({ qrModal: Object.assign({}, self.state.qrModal, { copied: true }) });
+          setTimeout(function () {
+            if (self.state.qrModal) {
+              self.setState({ qrModal: Object.assign({}, self.state.qrModal, { copied: false }) });
+            }
+          }, 2000);
+        }
+        self.notify("success", "QR verification URL copied.");
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(function () {
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = url;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            done();
+          } catch (e) {}
+        });
+      } else {
+        try {
+          var ta2 = document.createElement("textarea");
+          ta2.value = url;
+          ta2.style.position = "fixed";
+          ta2.style.opacity = "0";
+          document.body.appendChild(ta2);
+          ta2.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta2);
+          done();
+        } catch (e) {}
+      }
+    };
   }
 
   function ensureReactBase() {
@@ -1172,6 +1318,11 @@
                                   React.createElement("button", {
                                     type: "button",
                                     className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                    onClick: function () { self.openUserDetail(u.id, "certificate"); }
+                                  }, ICONS.qr(13), React.createElement("span", null, "Certs & QR")),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
                                     onClick: function () { self.openUserDetail(u.id, "documents"); }
                                   }, "Docs"),
                                   u.id !== currentUser.id
@@ -1534,7 +1685,37 @@
                                 st.userRecordForm.signed_certificate_name
                                   ? React.createElement("span", { className: "adm-cell-muted" }, "Attached: " + st.userRecordForm.signed_certificate_name)
                                   : null
-                              )
+                              ),
+                              (function () {
+                                var formSerial = String(st.userRecordForm.serial_no || st.userRecordForm.certificate_no || "").trim();
+                                if (!formSerial) return null;
+                                var formQrUrl = buildSiteQrUrl(formSerial);
+                                var cachedPreview = st.qrPreviewCache[formSerial];
+                                return React.createElement("div", { className: "adm-qr-form-strip adm-col-span-4" },
+                                  cachedPreview && cachedPreview.dataUrl
+                                    ? React.createElement("img", { src: cachedPreview.dataUrl, alt: "QR " + formSerial, className: "adm-qr-thumb" })
+                                    : null,
+                                  React.createElement("div", { className: "adm-qr-form-info" },
+                                    React.createElement("div", { className: "adm-cell-strong" }, "Site Verification QR Code"),
+                                    React.createElement("div", { className: "adm-mono adm-cell-muted adm-qr-url-preview" }, formQrUrl)
+                                  ),
+                                  React.createElement("button", {
+                                    type: "button",
+                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                    onClick: function () {
+                                      self.openQrModal({
+                                        serialNumber: formSerial,
+                                        certificateNo: st.userRecordForm.certificate_no,
+                                        holderName: fullNameOf(du),
+                                        status: st.userRecordForm.status || "VALID",
+                                        subtitle: st.userRecordForm.name || st.userRecordForm.type,
+                                        qrUrl: formQrUrl,
+                                        dataUrl: (cachedPreview && cachedPreview.dataUrl) || ""
+                                      });
+                                    }
+                                  }, ICONS.qr(14), React.createElement("span", null, "Generate / View QR"))
+                                );
+                              })()
                             )
                           : activeRecType === "training"
                             ? React.createElement("div", { className: "adm-grid-4" },
@@ -1719,69 +1900,187 @@
                                 )
                               )
                             )
-                          : React.createElement("div", { className: "adm-table-wrap" },
-                              React.createElement("table", { className: "adm-table" },
-                                React.createElement("thead", null,
-                                  React.createElement("tr", null, React.createElement("th", null, "Record Summary"), React.createElement("th", null, "Details"), React.createElement("th", null, "Added"), React.createElement("th", { className: "adm-ta-r" }, "Actions"))
-                                ),
-                                React.createElement("tbody", null,
-                                  recsForActiveType.map(function (r) {
-                                    var p = r.payload || {};
-                                    var summary = p.name || p.course || p.vessel_name || p.clinic || p.transaction_name || p.vaccine || p.level || p.reference_no || r.record_type;
-                                    var meta = Object.keys(p).filter(function (k) {
-                                      return p[k] && k !== "updated_at" && k !== "signed_certificate_data";
-                                    }).slice(0, 5).map(function (k) { return k + ": " + p[k]; }).join(" · ");
-                                    return React.createElement("tr", { key: r.id, className: st.userEditingRecordId === r.id ? "adm-row-editing" : "" },
-                                      React.createElement("td", { className: "adm-cell-strong" }, summary),
-                                      React.createElement("td", { className: "adm-cell-muted" }, meta),
-                                      React.createElement("td", { className: "adm-mono" }, fmtDate(r.created_at)),
-                                      React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
-                                        p.signed_certificate_data
-                                          ? React.createElement("a", {
-                                              href: p.signed_certificate_data,
-                                              download: p.signed_certificate_name || "signed-certificate",
-                                              title: "Download Signed Certificate",
-                                              className: "adm-btn adm-btn-sm adm-btn-ghost",
-                                              style: { marginRight: "6px" }
-                                            }, ICONS.download(14))
-                                          : null,
-                                        React.createElement("button", {
-                                          type: "button",
-                                          title: "Edit Record",
-                                          className: "adm-btn adm-btn-sm adm-btn-ghost",
-                                          onClick: function () {
-                                            var merged = Object.assign({}, defaultRecordPayload(r.record_type), p);
-                                            if (r.record_type === "vaccination_record") merged = normalizeVacAdminPayload(merged);
-                                            if (r.record_type === "medical_record") merged = normalizeMedicalAdminPayload(merged);
-                                            if (r.record_type === "service_record") merged = normalizeServiceAdminPayload(merged);
-                                            self.setState({
-                                              userEditingRecordId: r.id,
-                                              userRecordType: r.record_type,
-                                              userRecordForm: merged
-                                            });
-                                          }
-                                        }, ICONS.edit(14), React.createElement("span", null, "Edit")),
-                                        React.createElement("button", {
-                                          type: "button",
-                                          title: "Remove Record",
-                                          className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
-                                          onClick: function () {
-                                            self.setState({
-                                              confirmModal: {
-                                                title: "Remove User Record",
-                                                body: "Delete this " + r.record_type + " record from " + fullNameOf(du) + "?",
-                                                url: "/api/admin/records/" + encodeURIComponent(r.id),
-                                                onDone: function () { self.openUserDetail(du.id, activeRecType); }
-                                              }
-                                            });
-                                          }
-                                        }, ICONS.trash(14))
-                                      )
-                                    );
-                                  })
+                          : activeRecType === "certificate"
+                            ? React.createElement("div", { className: "adm-table-wrap" },
+                                React.createElement("table", { className: "adm-table" },
+                                  React.createElement("thead", null,
+                                    React.createElement("tr", null,
+                                      React.createElement("th", null, "QR Code"),
+                                      React.createElement("th", null, "Cert / Serial No."),
+                                      React.createElement("th", null, "Certificate Name & Type"),
+                                      React.createElement("th", null, "Issued · Expiry"),
+                                      React.createElement("th", null, "Status"),
+                                      React.createElement("th", { className: "adm-ta-r" }, "Actions")
+                                    )
+                                  ),
+                                  React.createElement("tbody", null,
+                                    recsForActiveType.map(function (r) {
+                                      var p = r.payload || {};
+                                      var serialVal = String(p.serial_no || p.serial_number || p.certificate_no || "").trim();
+                                      var qrUrl = r.qr_url || p.qr_code || buildSiteQrUrl(serialVal);
+                                      var qrDataUrl = r.qr_data_url || "";
+                                      return React.createElement("tr", { key: r.id, className: st.userEditingRecordId === r.id ? "adm-row-editing" : "" },
+                                        React.createElement("td", null,
+                                          serialVal
+                                            ? React.createElement("button", {
+                                                type: "button",
+                                                className: "adm-qr-thumb-btn",
+                                                title: "View & Download Certificate QR Code",
+                                                onClick: function () {
+                                                  self.openQrModal({
+                                                    serialNumber: serialVal,
+                                                    certificateNo: p.certificate_no,
+                                                    holderName: fullNameOf(du),
+                                                    status: p.status || "VALID",
+                                                    subtitle: p.name || p.type || "Certificate",
+                                                    qrUrl: qrUrl,
+                                                    dataUrl: qrDataUrl
+                                                  });
+                                                }
+                                              },
+                                                qrDataUrl
+                                                  ? React.createElement("img", { src: qrDataUrl, alt: "QR " + serialVal, className: "adm-qr-thumb" })
+                                                  : ICONS.qr(18),
+                                                React.createElement("span", null, "View QR")
+                                              )
+                                            : React.createElement("span", { className: "adm-cell-muted" }, "No Serial")
+                                        ),
+                                        React.createElement("td", null,
+                                          React.createElement("div", { className: "adm-mono adm-cell-strong" }, p.serial_no || "-"),
+                                          React.createElement("div", { className: "adm-mono adm-cell-muted" }, p.certificate_no || "-")
+                                        ),
+                                        React.createElement("td", null,
+                                          React.createElement("div", { className: "adm-cell-strong" }, p.name || "-"),
+                                          React.createElement("div", { className: "adm-cell-muted" }, (p.type || "COC") + (p.limitation ? " · " + p.limitation : ""))
+                                        ),
+                                        React.createElement("td", { className: "adm-mono" }, (p.date_issued || "-") + " · " + (p.date_expired || "-")),
+                                        React.createElement("td", null, React.createElement("span", { className: statusClass(p.status || p.bucket_status) }, p.status || p.bucket_status || "VALID")),
+                                        React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                          serialVal
+                                            ? React.createElement("button", {
+                                                type: "button",
+                                                title: "Open QR Code Modal",
+                                                className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                                onClick: function () {
+                                                  self.openQrModal({
+                                                    serialNumber: serialVal,
+                                                    certificateNo: p.certificate_no,
+                                                    holderName: fullNameOf(du),
+                                                    status: p.status || "VALID",
+                                                    subtitle: p.name || p.type || "Certificate",
+                                                    qrUrl: qrUrl,
+                                                    dataUrl: qrDataUrl
+                                                  });
+                                                }
+                                              }, ICONS.qr(14), React.createElement("span", null, "QR"))
+                                            : null,
+                                          p.signed_certificate_data
+                                            ? React.createElement("a", {
+                                                href: p.signed_certificate_data,
+                                                download: p.signed_certificate_name || "signed-certificate",
+                                                title: "Download Signed Certificate",
+                                                className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                                style: { marginRight: "6px" }
+                                              }, ICONS.download(14))
+                                            : null,
+                                          React.createElement("button", {
+                                            type: "button",
+                                            title: "Edit Record",
+                                            className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                            onClick: function () {
+                                              var merged = Object.assign({}, defaultRecordPayload(r.record_type), p);
+                                              self.setState({
+                                                userEditingRecordId: r.id,
+                                                userRecordType: r.record_type,
+                                                userRecordForm: merged
+                                              });
+                                              if (serialVal) self.ensureQrPreview(serialVal);
+                                            }
+                                          }, ICONS.edit(14), React.createElement("span", null, "Edit")),
+                                          React.createElement("button", {
+                                            type: "button",
+                                            title: "Remove Record",
+                                            className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                            onClick: function () {
+                                              self.setState({
+                                                confirmModal: {
+                                                  title: "Remove User Record",
+                                                  body: "Delete this certificate record from " + fullNameOf(du) + "?",
+                                                  url: "/api/admin/records/" + encodeURIComponent(r.id),
+                                                  onDone: function () { self.openUserDetail(du.id, activeRecType); }
+                                                }
+                                              });
+                                            }
+                                          }, ICONS.trash(14))
+                                        )
+                                      );
+                                    })
+                                  )
                                 )
                               )
-                            )
+                            : React.createElement("div", { className: "adm-table-wrap" },
+                                React.createElement("table", { className: "adm-table" },
+                                  React.createElement("thead", null,
+                                    React.createElement("tr", null, React.createElement("th", null, "Record Summary"), React.createElement("th", null, "Details"), React.createElement("th", null, "Added"), React.createElement("th", { className: "adm-ta-r" }, "Actions"))
+                                  ),
+                                  React.createElement("tbody", null,
+                                    recsForActiveType.map(function (r) {
+                                      var p = r.payload || {};
+                                      var summary = p.name || p.course || p.vessel_name || p.clinic || p.transaction_name || p.vaccine || p.level || p.reference_no || r.record_type;
+                                      var meta = Object.keys(p).filter(function (k) {
+                                        return p[k] && k !== "updated_at" && k !== "signed_certificate_data";
+                                      }).slice(0, 5).map(function (k) { return k + ": " + p[k]; }).join(" · ");
+                                      return React.createElement("tr", { key: r.id, className: st.userEditingRecordId === r.id ? "adm-row-editing" : "" },
+                                        React.createElement("td", { className: "adm-cell-strong" }, summary),
+                                        React.createElement("td", { className: "adm-cell-muted" }, meta),
+                                        React.createElement("td", { className: "adm-mono" }, fmtDate(r.created_at)),
+                                        React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                          p.signed_certificate_data
+                                            ? React.createElement("a", {
+                                                href: p.signed_certificate_data,
+                                                download: p.signed_certificate_name || "signed-certificate",
+                                                title: "Download Signed Certificate",
+                                                className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                                style: { marginRight: "6px" }
+                                              }, ICONS.download(14))
+                                            : null,
+                                          React.createElement("button", {
+                                            type: "button",
+                                            title: "Edit Record",
+                                            className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                            onClick: function () {
+                                              var merged = Object.assign({}, defaultRecordPayload(r.record_type), p);
+                                              if (r.record_type === "vaccination_record") merged = normalizeVacAdminPayload(merged);
+                                              if (r.record_type === "medical_record") merged = normalizeMedicalAdminPayload(merged);
+                                              if (r.record_type === "service_record") merged = normalizeServiceAdminPayload(merged);
+                                              self.setState({
+                                                userEditingRecordId: r.id,
+                                                userRecordType: r.record_type,
+                                                userRecordForm: merged
+                                              });
+                                            }
+                                          }, ICONS.edit(14), React.createElement("span", null, "Edit")),
+                                          React.createElement("button", {
+                                            type: "button",
+                                            title: "Remove Record",
+                                            className: "adm-btn adm-btn-sm adm-btn-danger-ghost",
+                                            onClick: function () {
+                                              self.setState({
+                                                confirmModal: {
+                                                  title: "Remove User Record",
+                                                  body: "Delete this " + r.record_type + " record from " + fullNameOf(du) + "?",
+                                                  url: "/api/admin/records/" + encodeURIComponent(r.id),
+                                                  onDone: function () { self.openUserDetail(du.id, activeRecType); }
+                                                }
+                                              });
+                                            }
+                                          }, ICONS.trash(14))
+                                        )
+                                      );
+                                    })
+                                  )
+                                )
+                              )
                       )
                   : null
               );
@@ -1822,6 +2121,7 @@
                           React.createElement("thead", null,
                             React.createElement("tr", null,
                               React.createElement("th", null, "Holder"),
+                              React.createElement("th", null, "QR Code"),
                               React.createElement("th", null, "Serial / Cert No."),
                               React.createElement("th", null, "Capacity & Regulation"),
                               React.createElement("th", null, "Issue · Expiry"),
@@ -1832,6 +2132,9 @@
                           React.createElement("tbody", null,
                             filteredCerts.map(function (c) {
                               var imgSrc = c.photo || c.image_url || c.document_url || "/officer_image/adamu.png";
+                              var serialVal = String(c.serial_number || "").trim();
+                              var qrUrl = c.qr_url || buildSiteQrUrl(serialVal);
+                              var qrDataUrl = c.qr_data_url || "";
                               return React.createElement("tr", { key: c.id },
                                 React.createElement("td", null,
                                   React.createElement("div", { className: "adm-user-cell" },
@@ -1841,6 +2144,31 @@
                                       React.createElement("div", { className: "adm-cell-muted" }, c.level_of_responsibility || "Operational")
                                     )
                                   )
+                                ),
+                                React.createElement("td", null,
+                                  serialVal
+                                    ? React.createElement("button", {
+                                        type: "button",
+                                        className: "adm-qr-thumb-btn",
+                                        title: "View & Download Certificate QR Code",
+                                        onClick: function () {
+                                          self.openQrModal({
+                                            serialNumber: serialVal,
+                                            certificateNo: c.certificate_no || c.certificate_number,
+                                            holderName: c.full_name,
+                                            status: c.status || "VALID",
+                                            subtitle: c.capacity || c.title_of_certificate,
+                                            qrUrl: qrUrl,
+                                            dataUrl: qrDataUrl
+                                          });
+                                        }
+                                      },
+                                        qrDataUrl
+                                          ? React.createElement("img", { src: qrDataUrl, alt: "QR " + serialVal, className: "adm-qr-thumb" })
+                                          : ICONS.qr(18),
+                                        React.createElement("span", null, "QR Code")
+                                      )
+                                    : React.createElement("span", { className: "adm-cell-muted" }, "-")
                                 ),
                                 React.createElement("td", null,
                                   React.createElement("div", { className: "adm-mono adm-cell-strong" }, c.serial_number),
@@ -1853,10 +2181,31 @@
                                 React.createElement("td", { className: "adm-mono" }, (c.issue_date || "-") + " · " + (c.expiry_date || "-")),
                                 React.createElement("td", null, React.createElement("span", { className: statusClass(c.status) }, c.status || "VALID")),
                                 React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                  serialVal
+                                    ? React.createElement("button", {
+                                        type: "button",
+                                        className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                        title: "View & Download QR Code",
+                                        onClick: function () {
+                                          self.openQrModal({
+                                            serialNumber: serialVal,
+                                            certificateNo: c.certificate_no || c.certificate_number,
+                                            holderName: c.full_name,
+                                            status: c.status || "VALID",
+                                            subtitle: c.capacity || c.title_of_certificate,
+                                            qrUrl: qrUrl,
+                                            dataUrl: qrDataUrl
+                                          });
+                                        }
+                                      }, ICONS.qr(14), React.createElement("span", null, "QR"))
+                                    : null,
                                   React.createElement("button", {
                                     type: "button",
                                     className: "adm-btn adm-btn-sm adm-btn-ghost",
-                                    onClick: function () { self.setState({ showCertModal: true, certEditingId: c.id, certForm: defaultCertForm(c) }); }
+                                    onClick: function () {
+                                      self.setState({ showCertModal: true, certEditingId: c.id, certForm: defaultCertForm(c) });
+                                      if (serialVal) self.ensureQrPreview(serialVal);
+                                    }
                                   }, ICONS.edit(14), React.createElement("span", null, "Edit")),
                                   React.createElement("button", {
                                     type: "button",
@@ -2229,7 +2578,37 @@
                             React.createElement("input", { type: "file", accept: "image/*", style: { display: "none" }, onChange: self.handleUploadCertPhoto })
                           )
                         )
-                      )
+                      ),
+                      (function () {
+                        var cfSerial = String(cf.serial_number || "").trim();
+                        if (!cfSerial) return null;
+                        var cfQrUrl = buildSiteQrUrl(cfSerial);
+                        var cachedCf = st.qrPreviewCache[cfSerial];
+                        return React.createElement("div", { className: "adm-qr-form-strip adm-col-span-3" },
+                          cachedCf && cachedCf.dataUrl
+                            ? React.createElement("img", { src: cachedCf.dataUrl, alt: "QR " + cfSerial, className: "adm-qr-thumb" })
+                            : null,
+                          React.createElement("div", { className: "adm-qr-form-info" },
+                            React.createElement("div", { className: "adm-cell-strong" }, "Site Verification QR Code"),
+                            React.createElement("div", { className: "adm-mono adm-cell-muted adm-qr-url-preview" }, cfQrUrl)
+                          ),
+                          React.createElement("button", {
+                            type: "button",
+                            className: "adm-btn adm-btn-sm adm-btn-ghost",
+                            onClick: function () {
+                              self.openQrModal({
+                                serialNumber: cfSerial,
+                                certificateNo: cf.certificate_no,
+                                holderName: cf.full_name,
+                                status: cf.status || "VALID",
+                                subtitle: cf.capacity || cf.title_of_certificate,
+                                qrUrl: cfQrUrl,
+                                dataUrl: (cachedCf && cachedCf.dataUrl) || ""
+                              });
+                            }
+                          }, ICONS.qr(14), React.createElement("span", null, "Generate / View QR"))
+                        );
+                      })()
                     );
                   })()
                 ),
@@ -2324,6 +2703,61 @@
               React.createElement("div", { className: "adm-modal-foot" },
                 React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ confirmModal: null }); } }, "Cancel"),
                 React.createElement("button", { type: "button", className: "adm-btn adm-btn-danger", onClick: self.executeConfirmAction }, "Confirm Delete")
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: CERTIFICATE QR CODE ====== */
+      st.qrModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ qrModal: null }); } },
+            React.createElement("div", { className: "adm-modal-dialog adm-modal-sm adm-qr-modal-box" },
+              React.createElement("div", { className: "adm-modal-head" },
+                React.createElement("h4", null, "Certificate QR Code"),
+                React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ qrModal: null }); } }, "\u00d7")
+              ),
+              React.createElement("div", { className: "adm-modal-body" },
+                React.createElement("div", { className: "adm-qr-meta" },
+                  React.createElement("div", { className: "adm-cell-strong" }, st.qrModal.holderName || "Seafarer Certificate"),
+                  st.qrModal.subtitle ? React.createElement("div", { className: "adm-cell-muted" }, st.qrModal.subtitle) : null,
+                  React.createElement("div", { className: "adm-qr-badges" },
+                    React.createElement("span", { className: "adm-mono" }, "Serial: " + st.qrModal.serialNumber),
+                    st.qrModal.certificateNo ? React.createElement("span", { className: "adm-mono" }, "Cert No: " + st.qrModal.certificateNo) : null,
+                    React.createElement("span", { className: statusClass(st.qrModal.status) }, st.qrModal.status || "VALID")
+                  )
+                ),
+                React.createElement("div", { className: "adm-qr-stage" },
+                  st.qrModal.dataUrl
+                    ? React.createElement("img", { src: st.qrModal.dataUrl, alt: "QR Code for " + st.qrModal.serialNumber, className: "adm-qr-img" })
+                    : React.createElement("div", { className: "adm-loading" }, st.qrModal.loading ? "Generating QR code..." : "QR code preview unavailable.")
+                ),
+                React.createElement("div", { className: "adm-field" },
+                  React.createElement("label", { className: "adm-label" }, "Encoded Site Verification URL"),
+                  React.createElement("div", { className: "adm-qr-url-row" },
+                    React.createElement("input", {
+                      type: "text",
+                      readOnly: true,
+                      value: st.qrModal.qrUrl || "",
+                      className: "adm-input adm-mono",
+                      onFocus: function (ev) { ev.target.select(); }
+                    }),
+                    React.createElement("button", {
+                      type: "button",
+                      className: "adm-btn adm-btn-sm adm-btn-ghost",
+                      onClick: function () { self.copyQrUrl(st.qrModal.qrUrl); }
+                    }, st.qrModal.copied ? "Copied!" : "Copy URL")
+                  )
+                )
+              ),
+              React.createElement("div", { className: "adm-modal-foot" },
+                st.qrModal.dataUrl
+                  ? React.createElement("a", {
+                      href: st.qrModal.dataUrl,
+                      download: "MARINA-QR-" + st.qrModal.serialNumber + ".png",
+                      className: "adm-btn adm-btn-primary"
+                    }, ICONS.download(14), React.createElement("span", null, "Download QR (PNG)"))
+                  : null,
+                React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ qrModal: null }); } }, "Close")
               )
             )
           )

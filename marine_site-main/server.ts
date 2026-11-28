@@ -6,6 +6,7 @@ import https from 'https';
 import crypto from 'crypto';
 import querystring from 'querystring';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import QRCode from 'qrcode';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), 'marine_site-main', '.env') });
@@ -663,6 +664,76 @@ function extractCapacity(doc: Record<string, any>): string {
   return String(doc.capacity || doc.Capacity || doc.CAPACITY || '').trim();
 }
 
+const SITE_QR_ORIGIN = 'https://online-appointmentmarinagov.ph';
+const SITE_QR_PATH = '/verify-id-certificate';
+
+function buildSiteCertificateQrUrl(serialNumber: string): string {
+  const clean = String(serialNumber || '').trim();
+  if (!clean) return '';
+  return `${SITE_QR_ORIGIN}${SITE_QR_PATH}?https/serial_number=${encodeURIComponent(clean)}`;
+}
+
+function parseStrictSiteCertificateQrUrl(rawInput: string): {
+  valid: boolean;
+  serialNumber: string;
+  normalizedUrl: string;
+} {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed || trimmed.length > 512) {
+    return { valid: false, serialNumber: '', normalizedUrl: '' };
+  }
+  if (!/^https:\/\//i.test(trimmed)) {
+    return { valid: false, serialNumber: '', normalizedUrl: '' };
+  }
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'https:') {
+      return { valid: false, serialNumber: '', normalizedUrl: '' };
+    }
+    if (url.hostname.toLowerCase() !== 'online-appointmentmarinagov.ph' || url.port) {
+      return { valid: false, serialNumber: '', normalizedUrl: '' };
+    }
+    const cleanPath = url.pathname.replace(/\/+$/, '').toLowerCase();
+    if (cleanPath !== '/verify-id-certificate') {
+      return { valid: false, serialNumber: '', normalizedUrl: '' };
+    }
+    const keys = Array.from(url.searchParams.keys());
+    if (keys.length !== 1 || keys[0] !== 'https/serial_number') {
+      return { valid: false, serialNumber: '', normalizedUrl: '' };
+    }
+    const serial = String(url.searchParams.get('https/serial_number') || '').trim();
+    if (!serial || serial.length > 128 || /[\s\r\n\t]/.test(serial)) {
+      return { valid: false, serialNumber: '', normalizedUrl: '' };
+    }
+    return {
+      valid: true,
+      serialNumber: serial,
+      normalizedUrl: buildSiteCertificateQrUrl(serial),
+    };
+  } catch {
+    return { valid: false, serialNumber: '', normalizedUrl: '' };
+  }
+}
+
+async function generateCertificateQrAssets(serialNumber: string): Promise<{
+  qr_url: string;
+  qr_data_url: string;
+}> {
+  const qrUrl = buildSiteCertificateQrUrl(serialNumber);
+  if (!qrUrl) return { qr_url: '', qr_data_url: '' };
+  try {
+    const qrDataUrl = await QRCode.toDataURL(qrUrl, {
+      width: 280,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+    return { qr_url: qrUrl, qr_data_url: qrDataUrl };
+  } catch {
+    return { qr_url: qrUrl, qr_data_url: '' };
+  }
+}
+
 async function fetchFromSupabase(identifier: string, _verificationType?: string): Promise<any | null> {
   const clean = identifier.trim().toUpperCase();
   if (!clean) return null;
@@ -675,28 +746,97 @@ async function fetchFromSupabase(identifier: string, _verificationType?: string)
     .select('*')
     .limit(500);
 
-  if (error || !Array.isArray(rows)) {
-    if (error) console.error('[Supabase certificates query error]', error.message);
+  const sClean = clean.replace(/[-\s]/g, '');
+
+  if (!error && Array.isArray(rows)) {
+    for (const row of rows) {
+      const s1 = String(row.serial_number || '').trim().toUpperCase();
+      const s2 = String(row.certificate_no || '').trim().toUpperCase();
+      const s3 = String(row.certificate_number || '').trim().toUpperCase();
+      if (
+        s1 === clean || s2 === clean || s3 === clean ||
+        (s1 && s1.replace(/[-\s]/g, '') === sClean) ||
+        (s2 && s2.replace(/[-\s]/g, '') === sClean) ||
+        (s3 && s3.replace(/[-\s]/g, '') === sClean)
+      ) {
+        return {
+          ...row,
+          function: row.function_name || row.function || '',
+          qr_code: buildSiteCertificateQrUrl(row.serial_number || row.certificate_no || clean),
+        };
+      }
+    }
+  } else if (error) {
+    console.error('[Supabase certificates query error]', error.message);
+  }
+
+  // Fallback to per-user certificate records stored in user_records
+  const { data: userCertRows, error: recErr } = await supabase
+    .from('user_records')
+    .select('id, user_id, payload, created_at, updated_at')
+    .eq('record_type', 'certificate')
+    .limit(500);
+
+  if (recErr) {
+    console.error('[Supabase user_records certificates query error]', recErr.message);
     return null;
   }
 
-  const sClean = clean.replace(/[-\s]/g, '');
-  for (const row of rows) {
-    const s1 = String(row.serial_number || '').trim().toUpperCase();
-    const s2 = String(row.certificate_no || '').trim().toUpperCase();
-    const s3 = String(row.certificate_number || '').trim().toUpperCase();
+  for (const rec of userCertRows || []) {
+    const p = (rec.payload && typeof rec.payload === 'object' ? rec.payload : {}) as Record<string, any>;
+    const s1 = String(p.serial_no || p.serial_number || '').trim().toUpperCase();
+    const s2 = String(p.certificate_no || p.certificate_number || '').trim().toUpperCase();
     if (
-      s1 === clean || s2 === clean || s3 === clean ||
+      s1 === clean || s2 === clean ||
       (s1 && s1.replace(/[-\s]/g, '') === sClean) ||
-      (s2 && s2.replace(/[-\s]/g, '') === sClean) ||
-      (s3 && s3.replace(/[-\s]/g, '') === sClean)
+      (s2 && s2.replace(/[-\s]/g, '') === sClean)
     ) {
+      const { data: owner } = await supabase
+        .from('users')
+        .select('first_name, middle_name, last_name, suffix, photo, rank_coc_name, rank_name')
+        .eq('id', rec.user_id)
+        .maybeSingle();
+
+      const fullName = owner
+        ? [owner.first_name, owner.middle_name, owner.last_name, owner.suffix].filter(Boolean).join(' ').trim()
+        : String(p.holder_name || 'Seafarer').trim();
+      const serialVal = String(p.serial_no || p.serial_number || p.certificate_no || clean).trim();
+      const certNoVal = String(p.certificate_no || p.certificate_number || serialVal).trim();
+      const certTitle = String(p.name || p.title_of_certificate || p.type || 'Certificate').trim();
+      const ownerPhoto = String(owner?.photo || p.photo || '/officer_image/adamu.png').trim();
+      const rawLim = String(p.limitation || '').trim();
+      const limArr = rawLim && rawLim.toUpperCase() !== 'NONE' ? [rawLim] : [];
+
       return {
-        ...row,
-        function: row.function_name || row.function || '',
+        id: rec.id,
+        serial_number: serialVal,
+        certificate_no: certNoVal,
+        certificate_number: certNoVal,
+        full_name: fullName || 'Seafarer',
+        first_name: owner?.first_name || fullName.split(/\s+/)[0] || '',
+        middle_name: owner?.middle_name || '',
+        last_name: owner?.last_name || '',
+        certificate_type: String(p.type || 'COC').trim(),
+        title_of_certificate: certTitle,
+        function_name: certTitle,
+        function: certTitle,
+        level_of_responsibility: String(p.level_of_responsibility || 'Operational').trim(),
+        regulation_no: String(p.regulation_no || '--').trim(),
+        capacity: String(owner?.rank_coc_name || owner?.rank_name || p.capacity || '--').trim(),
+        status: String(p.status || p.bucket_status || 'VALID').trim().toUpperCase(),
+        issue_date: String(p.date_issued || '').trim(),
+        expiry_date: String(p.date_expired || '').trim(),
+        revalidation_date: '--',
+        limitations: limArr,
+        remarks: String(p.action || 'Verified MARINA MISMO Record').trim(),
+        document_url: ownerPhoto,
+        image_url: ownerPhoto,
+        photo: ownerPhoto,
+        qr_code: buildSiteCertificateQrUrl(serialVal),
       };
     }
   }
+
   return null;
 }
 
@@ -837,7 +977,7 @@ async function buildCertificatePayloadAsync(serialNumber: string, verificationTy
       document_url: doc.document_url || doc.image_url || '/officer_image/adamu.png',
       image_url: doc.image_url || doc.document_url || '/officer_image/adamu.png',
       photo: doc.image_url || doc.document_url || '/officer_image/adamu.png',
-      qr_code: doc.qr_code || '/static/media/sample-certificate.svg',
+      qr_code: buildSiteCertificateQrUrl(doc.serial_number || doc.certificate_no || serialNumber) || doc.qr_code || '/static/media/sample-certificate.svg',
       remarks: doc.remarks || 'Verified Record',
       limitations: limitations,
       limitation: limitations.length > 0 ? limitations.join(', ') : '',
@@ -2508,14 +2648,27 @@ app.get('/api/admin/users/:id', async (req: Request, res: Response) => {
       .order('created_at', { ascending: false }),
   ]);
 
-  const records = (recsRes.data || []).map((r) => ({
-    id: r.id,
-    user_id: r.user_id,
-    record_type: r.record_type,
-    payload: r.payload || {},
-    created_at: r.created_at,
-    updated_at: r.updated_at,
-  }));
+  const records = await Promise.all(
+    (recsRes.data || []).map(async (r) => {
+      const payload = r.payload || {};
+      let qrMeta: { qr_url?: string; qr_data_url?: string } = {};
+      if (r.record_type === 'certificate') {
+        const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
+        if (serialVal) {
+          qrMeta = await generateCertificateQrAssets(serialVal);
+        }
+      }
+      return {
+        id: r.id,
+        user_id: r.user_id,
+        record_type: r.record_type,
+        payload,
+        ...qrMeta,
+        created_at: r.created_at,
+        updated_at: r.updated_at,
+      };
+    })
+  );
 
   return res.status(200).json({
     user: sanitizeDbUser(user),
@@ -2796,6 +2949,12 @@ app.post('/api/admin/users/:id/records', async (req: Request, res: Response) => 
   if (recordType === 'appointment' && !payload.reference_no) {
     payload.reference_no = `MISMO-${crypto.randomInt(100000, 999999)}`;
   }
+  if (recordType === 'certificate') {
+    const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
+    if (serialVal) {
+      payload.qr_code = buildSiteCertificateQrUrl(serialVal);
+    }
+  }
 
   const { data: inserted, error } = await supabase
     .from('user_records')
@@ -2826,6 +2985,12 @@ app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
   if (existing.record_type === 'service_record') {
     merged = normalizeServiceRecordPayload(merged);
   }
+  if (existing.record_type === 'certificate') {
+    const serialVal = String(merged.serial_no || merged.serial_number || merged.certificate_no || '').trim();
+    if (serialVal) {
+      merged.qr_code = buildSiteCertificateQrUrl(serialVal);
+    }
+  }
   const { data: updated, error } = await supabase
     .from('user_records')
     .update({ payload: merged, updated_at: new Date().toISOString() })
@@ -2853,7 +3018,55 @@ app.get('/api/admin/certificates', async (req: Request, res: Response) => {
   const { supabase } = ctx;
   const { data, error } = await supabase.from('certificates').select('*').order('updated_at', { ascending: false });
   if (error) return res.status(500).json({ message: 'Failed to load verified certificates.' });
-  return res.status(200).json({ data: data || [] });
+  const enriched = await Promise.all(
+    (data || []).map(async (c: any) => {
+      const serialVal = String(c.serial_number || c.certificate_no || '').trim();
+      const qrAssets = serialVal ? await generateCertificateQrAssets(serialVal) : { qr_url: '', qr_data_url: '' };
+      return {
+        ...c,
+        qr_url: qrAssets.qr_url,
+        qr_data_url: qrAssets.qr_data_url,
+      };
+    })
+  );
+  return res.status(200).json({ data: enriched });
+});
+
+app.get('/api/admin/qr-code', async (req: Request, res: Response) => {
+  const ctx = await requireAdmin(req, res);
+  if (!ctx) return;
+  const serialNumber = String(req.query.serial_number || req.query.serial || '').trim();
+  if (!serialNumber || serialNumber.length > 128) {
+    return res.status(422).json({ ok: false, message: 'A valid serial number is required to generate a QR code.' });
+  }
+  const qrUrl = buildSiteCertificateQrUrl(serialNumber);
+  try {
+    const [dataUrl, svg] = await Promise.all([
+      QRCode.toDataURL(qrUrl, {
+        width: 420,
+        margin: 3,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0f172a', light: '#ffffff' },
+      }),
+      QRCode.toString(qrUrl, {
+        type: 'svg',
+        width: 280,
+        margin: 3,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#0f172a', light: '#ffffff' },
+      }),
+    ]);
+    return res.status(200).json({
+      ok: true,
+      serial_number: serialNumber,
+      qr_url: qrUrl,
+      data_url: dataUrl,
+      svg,
+    });
+  } catch (err: any) {
+    console.error('[Admin QR generation error]', err?.message || err);
+    return res.status(500).json({ ok: false, message: 'Failed to generate certificate QR code.' });
+  }
 });
 
 app.post('/api/admin/certificates', async (req: Request, res: Response) => {
@@ -2901,7 +3114,7 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     document_url: photoVal,
     image_url: photoVal,
     photo: photoVal,
-    qr_code: String(d.qr_code || '/static/media/sample-certificate.svg').trim(),
+    qr_code: buildSiteCertificateQrUrl(serialNumber),
     verification_type: 'certificate',
     created_at: now,
     updated_at: now,
@@ -2912,7 +3125,11 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     console.error('[Admin insert cert error]', error?.message);
     return res.status(500).json({ message: error?.message || 'Failed to add verified certificate.' });
   }
-  return res.status(201).json({ message: 'Verified certificate added to Supabase.', data: inserted });
+  const qrAssets = await generateCertificateQrAssets(serialNumber);
+  return res.status(201).json({
+    message: 'Verified certificate added to Supabase.',
+    data: { ...inserted, ...qrAssets },
+  });
 });
 
 app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
@@ -2963,6 +3180,7 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
     document_url: photoVal,
     image_url: photoVal,
     photo: photoVal,
+    qr_code: buildSiteCertificateQrUrl(serialNumber),
     updated_at: new Date().toISOString(),
   };
 
@@ -2970,7 +3188,11 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
   if (error || !updated) {
     return res.status(500).json({ message: error?.message || 'Failed to update certificate.' });
   }
-  return res.status(200).json({ message: 'Verified certificate updated.', data: updated });
+  const qrAssets = await generateCertificateQrAssets(serialNumber);
+  return res.status(200).json({
+    message: 'Verified certificate updated.',
+    data: { ...updated, ...qrAssets },
+  });
 });
 
 app.delete('/api/admin/certificates/:id', async (req: Request, res: Response) => {
@@ -3264,76 +3486,14 @@ app.get('/verify-recaptcha', (req: Request, res: Response, next) => {
   return next();
 });
 
-// Helper to unwrap QR code URLs, JSON payloads, or prefixed serial strings
+// Helper to unwrap site QR code URLs or serial strings
 function extractQrSerialInput(raw: string): string {
   const trimmed = (raw || '').toString().trim();
   if (!trimmed) return '';
 
-  if (trimmed.startsWith('{')) {
-    try {
-      const parsed = JSON.parse(trimmed);
-      const val =
-        parsed?.serial_number ||
-        parsed?.serialNumber ||
-        parsed?.certificate_number ||
-        parsed?.certificateNumber ||
-        parsed?.certificate_no ||
-        parsed?.certificateNo ||
-        parsed?.serial ||
-        parsed?.code ||
-        parsed?.cert ||
-        parsed?.srn;
-      if (val) return String(val).trim();
-    } catch {
-      // ignore invalid JSON and continue
-    }
-  }
-
-  if (
-    /^https?:\/\//i.test(trimmed) ||
-    trimmed.includes('?') ||
-    trimmed.startsWith('/') ||
-    /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(trimmed)
-  ) {
-    try {
-      const normalized =
-        /^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')
-          ? trimmed
-          : `https://${trimmed}`;
-      const url = new URL(normalized, 'https://online-appointment.marina.gov.ph');
-      const sp = url.searchParams;
-      const paramVal =
-        sp.get('serial_number') ||
-        sp.get('serial') ||
-        sp.get('certificate_number') ||
-        sp.get('certificate_no') ||
-        sp.get('code') ||
-        sp.get('cert') ||
-        sp.get('srn') ||
-        sp.get('id');
-      if (paramVal && paramVal.trim()) {
-        return paramVal.trim();
-      }
-      const segments = url.pathname.split('/').filter(Boolean);
-      for (let i = 0; i < segments.length - 1; i++) {
-        const seg = segments[i].toLowerCase();
-        if (seg === 'verify' || seg === 'verify-qr-code' || seg === 'certificate' || seg === 'cert') {
-          const nextSeg = segments[i + 1];
-          if (nextSeg && nextSeg.toLowerCase() !== 'verify-qr-code') {
-            return decodeURIComponent(nextSeg).trim();
-          }
-        }
-      }
-    } catch {
-      // ignore URL parse error and continue
-    }
-  }
-
-  const labelMatch = trimmed.match(
-    /(?:serial\s*(?:no\.?|number)?|certificate\s*(?:no\.?|number)?|cert\s*no\.?)\s*[:=#-]\s*([A-Za-z0-9._/-]+)/i
-  );
-  if (labelMatch?.[1]) {
-    return labelMatch[1].trim();
+  const strictSite = parseStrictSiteCertificateQrUrl(trimmed);
+  if (strictSite.valid) {
+    return strictSite.serialNumber;
   }
 
   return trimmed;
@@ -3352,7 +3512,33 @@ const handleCertificateVerification = async (req: Request, res: Response) => {
     query.id_number ||
     ''
   ).toString().trim();
-  const serialNumber = extractQrSerialInput(rawSerialInput);
+
+  const verificationMode = String(query.verification_mode || '').trim().toLowerCase();
+  const qrPayload = String(query.qr_payload || '').trim();
+  const looksLikeQrPayload =
+    Boolean(qrPayload) ||
+    verificationMode === 'qr' ||
+    /^https?:\/\//i.test(rawSerialInput) ||
+    rawSerialInput.includes('?') ||
+    rawSerialInput.startsWith('{');
+
+  let serialNumber = '';
+  if (looksLikeQrPayload) {
+    const candidate = qrPayload || rawSerialInput;
+    const parsedQr = parseStrictSiteCertificateQrUrl(candidate);
+    if (!parsedQr.valid) {
+      return res.status(422).json({
+        status: 422,
+        ok: false,
+        data: {},
+        error: 'Invalid QR code',
+        message: 'Invalid QR code. Only QR codes generated from this site can be verified.',
+      });
+    }
+    serialNumber = parsedQr.serialNumber;
+  } else {
+    serialNumber = extractQrSerialInput(rawSerialInput);
+  }
 
   let verificationType = (query.verification_type || query.type || '').toString().trim();
 
@@ -3378,6 +3564,13 @@ const handleCertificateVerification = async (req: Request, res: Response) => {
 
   const result = await buildCertificatePayloadAsync(serialNumber, verificationType);
   if (!result.ok) {
+    if (looksLikeQrPayload) {
+      return res.status(404).json({
+        ...result,
+        error: 'Invalid QR code',
+        message: 'Invalid QR code. Certificate not found.',
+      });
+    }
     return res.status(404).json(result);
   }
   return res.status(200).json(result);

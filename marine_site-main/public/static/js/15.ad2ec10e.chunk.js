@@ -2179,6 +2179,23 @@
             Object(s.a)(A, e),
             Object(r.a)(A, [
               {
+                key: "componentDidMount",
+                value: function () {
+                  try {
+                    if ("undefined" != typeof window && window.location && window.location.search) {
+                      var params = new URLSearchParams(window.location.search);
+                      var serialParam = params.get("https/serial_number") || params.get("serial_number");
+                      if (serialParam && String(serialParam).trim()) {
+                        this.setState({
+                          type: "serial_number",
+                          serial_number: String(serialParam).trim().toUpperCase(),
+                        });
+                      }
+                    }
+                  } catch (err) {}
+                },
+              },
+              {
                 key: "render",
                 value: function () {
                   var e = this.props.isLoading,
