@@ -432,9 +432,16 @@
             captcha: s.captchaToken,
             "g-recaptcha-response": s.captchaToken
           },
-          callbackFailed: function () {
+          callbackFailed: function (errMsg) {
             self.resetRecaptchaWidget();
-            self.setState({ submitting: false });
+            if (!self._unmounted) {
+              self.setState({
+                submitting: false,
+                errorMsg: (typeof errMsg === "string" && errMsg.trim())
+                  ? errMsg.trim()
+                  : "Registration could not be completed. Please try again."
+              });
+            }
           }
         });
       };
@@ -442,6 +449,14 @@
 
     RegisterNewPage.prototype = Object.create(React.Component.prototype);
     RegisterNewPage.prototype.constructor = RegisterNewPage;
+
+    RegisterNewPage.prototype.componentDidMount = function () {
+      this._unmounted = false;
+    };
+
+    RegisterNewPage.prototype.componentWillUnmount = function () {
+      this._unmounted = true;
+    };
 
     RegisterNewPage.prototype.componentDidUpdate = function (_prevProps, prevState) {
       if (!prevState.term_condition && this.state.term_condition) {

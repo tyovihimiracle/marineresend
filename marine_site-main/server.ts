@@ -1427,13 +1427,14 @@ async function createEmailActivationToken(
 
 // Sign Up (Register New Account / SIRB)
 const handleRegister = async (req: Request, res: Response) => {
-  const supabase = getSupabase();
-  if (!supabase) {
-    const errRes = supabaseNotConfiguredError();
-    return res.status(errRes.status).json(errRes.data);
-  }
+  try {
+    const supabase = getSupabase();
+    if (!supabase) {
+      const errRes = supabaseNotConfiguredError();
+      return res.status(errRes.status).json(errRes.data);
+    }
 
-  const data = req.body || {};
+    const data = req.body || {};
   const email = normalizeEmail(data.email);
   const password = String(data.password || '');
   const passwordConfirm = String(data.password_confirmation || data.confirm_password || '');
@@ -1621,6 +1622,12 @@ const handleRegister = async (req: Request, res: Response) => {
     requires_activation: true,
     welcome_email: welcomeResult,
   });
+  } catch (err: any) {
+    console.error('[Register unexpected error]', err?.message || err);
+    return res.status(500).json({
+      message: 'Registration failed due to a server error. Please try again.',
+    });
+  }
 };
 
 app.post('/ste/register/new', handleRegister);
@@ -3654,8 +3661,11 @@ app.get('/', serveMarineIndex);
 app.get('/index.html', serveMarineIndex);
 app.get(
   [
+    '/register',
     '/register-new',
+    '/register-sirb',
     '/signup',
+    '/identifier',
     '/forgot-password',
     '/resend-verification',
     '/verify',
@@ -3672,6 +3682,29 @@ const isServerless = Boolean(process.env.VERCEL || process.env.NOW_REGION || pro
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production' && !isServerless) {
+    app.get('*', (req: Request, res: Response, next: any) => {
+      const p = String(req.path || '');
+      if (
+        p === '/hello' ||
+        p === '/test-resend' ||
+        p.startsWith('/api/') ||
+        p.startsWith('/ste/') ||
+        p.startsWith('/pub/') ||
+        p.startsWith('/static/') ||
+        p.startsWith('/assets/') ||
+        p.startsWith('/officer_image/') ||
+        p.startsWith('/src/') ||
+        p.startsWith('/@') ||
+        p.startsWith('/node_modules/') ||
+        /\.[a-z0-9]{1,8}$/i.test(p)
+      ) {
+        return next();
+      }
+      if (req.accepts('html')) {
+        return serveMarineIndex(req, res);
+      }
+      return next();
+    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
