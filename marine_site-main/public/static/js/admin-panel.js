@@ -62,13 +62,536 @@
         React.createElement("rect", { x: "3", y: "14", width: "7", height: "7", rx: "1" }),
         React.createElement("path", { d: "M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2" })
       );
-    }
+    },
+    printer: function (s) { return createIcon(["M6 9V2h12v7", "M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2", "M6 14h12v8H6z"], s); },
+    certdoc: function (s) { return createIcon(["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M12 18v-5", "M9.5 14.5L12 12l2.5 2.5"], s); }
   };
 
   function buildSiteQrUrl(serial) {
     var clean = String(serial || "").trim();
     if (!clean) return "";
     return "https://online-appointmentmarinagov.ph/verify-id-certificate?https/serial_number=" + encodeURIComponent(clean);
+  }
+
+  var PHILIPPINES_CREST_SVG = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 215">',
+    '<defs>',
+    '<linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">',
+    '<stop offset="0%" stop-color="#eab308"/>',
+    '<stop offset="100%" stop-color="#a16207"/>',
+    '</linearGradient>',
+    '</defs>',
+    '<path d="M26 24 Q100 10 174 24 L174 106 Q174 162 100 186 Q26 162 26 106 Z" fill="#ffffff" stroke="#334155" stroke-width="5"/>',
+    '<path d="M31 66 L100 66 L100 179 Q31 157 31 106 Z" fill="#0038a8"/>',
+    '<path d="M100 66 L169 66 L169 106 Q169 157 100 179 Z" fill="#ce1126"/>',
+    '<path d="M31 29 Q100 16 169 29 L169 66 L31 66 Z" fill="#f8fafc"/>',
+    '<line x1="31" y1="66" x2="169" y2="66" stroke="#334155" stroke-width="3"/>',
+    '<polygon points="56,36 59,44 67,44 61,49 63,57 56,52 49,57 51,49 45,44 53,44" fill="#eab308"/>',
+    '<polygon points="100,28 103,36 111,36 105,41 107,49 100,44 93,49 95,41 89,36 97,36" fill="#eab308"/>',
+    '<polygon points="144,36 147,44 155,44 149,49 151,57 144,52 137,57 139,49 133,44 141,44" fill="#eab308"/>',
+    '<path d="M62 84 C54 92 54 114 66 130 C72 122 76 112 74 96 Z" fill="#facc15" stroke="#854d0e" stroke-width="1.5"/>',
+    '<path d="M138 84 C146 92 146 114 134 130 C128 122 124 112 126 96 Z" fill="#facc15" stroke="#854d0e" stroke-width="1.5"/>',
+    '<ellipse cx="100" cy="108" rx="28" ry="34" fill="#ffffff" stroke="#334155" stroke-width="3"/>',
+    '<circle cx="100" cy="108" r="11" fill="#eab308" stroke="#a16207" stroke-width="1.5"/>',
+    '<g stroke="#eab308" stroke-width="3.2" stroke-linecap="round">',
+    '<line x1="100" y1="84" x2="100" y2="93"/><line x1="100" y1="123" x2="100" y2="132"/>',
+    '<line x1="76" y1="108" x2="85" y2="108"/><line x1="115" y1="108" x2="124" y2="108"/>',
+    '<line x1="83" y1="91" x2="90" y2="98"/><line x1="110" y1="118" x2="117" y2="125"/>',
+    '<line x1="117" y1="91" x2="110" y2="98"/><line x1="90" y1="118" x2="83" y2="125"/>',
+    '</g>',
+    '<path d="M16 154 Q100 198 184 154 L189 172 Q100 215 11 172 Z" fill="#f1f5f9" stroke="#334155" stroke-width="3"/>',
+    '<text x="100" y="191" text-anchor="middle" font-family="Arial,sans-serif" font-size="11.5" font-weight="700" fill="#1e293b">REPUBLIKA NG PILIPINAS</text>',
+    '</svg>'
+  ].join("");
+
+  var FABIA_SIGNATURE_SVG = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 115">',
+    '<g fill="none" stroke="#1e293b" stroke-linecap="round" stroke-linejoin="round">',
+    '<path d="M52 72 C64 46, 70 28, 70 12 L68 104 C68 78, 72 62, 78 66 C82 70, 86 60, 92 68 C97 74, 102 60, 108 66 C113 70, 118 62, 125 65 C132 68, 138 62, 144 65" stroke-width="3.4"/>',
+    '<path d="M148 64 C152 48, 155 46, 156 64 C157 68, 161 58, 165 65" stroke-width="3"/>',
+    '<circle cx="155" cy="40" r="2.2" fill="#1e293b"/>',
+    '<path d="M174 34 L173 98" stroke-width="3.2"/>',
+    '<path d="M179 68 C184 62, 189 62, 192 67" stroke-width="2.6"/>',
+    '<path d="M206 16 L204 102" stroke-width="3.4"/>',
+    '<path d="M205 64 C213 54, 219 52, 224 62 C228 69, 232 58, 238 64 C244 68, 250 58, 258 63" stroke-width="3.1"/>',
+    '<circle cx="222" cy="41" r="2.2" fill="#1e293b"/>',
+    '<path d="M40 80 L264 78" stroke-width="1.8" opacity="0.55"/>',
+    '</g>',
+    '</svg>'
+  ].join("");
+
+  function formatCertDisplayDate(val) {
+    var raw = String(val || "").trim();
+    if (!raw || raw === "--" || raw === "-") return raw || "--";
+    var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    var iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(raw);
+    if (iso) {
+      var mIdx = parseInt(iso[2], 10) - 1;
+      var day = parseInt(iso[3], 10);
+      if (mIdx >= 0 && mIdx < 12) return months[mIdx] + " " + day + ", " + iso[1];
+    }
+    var slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+    if (slash) {
+      var smIdx = parseInt(slash[1], 10) - 1;
+      var sDay = parseInt(slash[2], 10);
+      if (smIdx >= 0 && smIdx < 12) return months[smIdx] + " " + sDay + ", " + slash[3];
+    }
+    var mdy = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(raw);
+    if (mdy) {
+      var mName = mdy[1].charAt(0).toUpperCase() + mdy[1].slice(1).toLowerCase();
+      return mName + " " + parseInt(mdy[2], 10) + ", " + mdy[3];
+    }
+    var dmy = /^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(raw);
+    if (dmy) {
+      var dmName = dmy[2].charAt(0).toUpperCase() + dmy[2].slice(1).toLowerCase();
+      return dmName + " " + parseInt(dmy[1], 10) + ", " + dmy[3];
+    }
+    return raw;
+  }
+
+  function formatCertFunctionLines(fnText) {
+    var raw = String(fnText || "").trim();
+    if (!raw) return ["Navigation", "Cargo handling and stowage", "Controlling the operation of the ship and care for persons on board"];
+    if (raw.indexOf("\n") > -1) {
+      return raw.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    var normalized = raw
+      .replace(/\s+(Cargo handling and stowage)/gi, "\n$1")
+      .replace(/\s+(Controlling the operation of the ship)/gi, "\n$1")
+      .replace(/\s+(Electrical,\s*electronic and control engineering)/gi, "\n$1")
+      .replace(/\s+(Maintenance and repair)/gi, "\n$1");
+    if (normalized.indexOf("\n") > -1) {
+      return normalized.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+    return [raw];
+  }
+
+  function formatCertLimitationsLines(lims) {
+    var list = Array.isArray(lims)
+      ? lims
+      : String(lims || "None").split(/[\n,;]+/);
+    var cleaned = list.map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+    if (!cleaned.length) return ["None"];
+    return cleaned.map(function (x) {
+      return x.toUpperCase() === "NONE" ? "None" : x;
+    });
+  }
+
+  function loadCanvasImage(src) {
+    return new Promise(function (resolve) {
+      if (!src) { resolve(null); return; }
+      var img = new Image();
+      if (src.indexOf("data:") !== 0 && src.indexOf("blob:") !== 0) {
+        img.crossOrigin = "anonymous";
+      }
+      var timer = setTimeout(function () { resolve(null); }, 4500);
+      img.onload = function () { clearTimeout(timer); resolve(img); };
+      img.onerror = function () { clearTimeout(timer); resolve(null); };
+      img.src = src;
+    });
+  }
+
+  function wrapCanvasLines(ctx, paragraphs, maxWidth) {
+    var out = [];
+    for (var p = 0; p < paragraphs.length; p++) {
+      var words = String(paragraphs[p] || "").trim().split(/\s+/).filter(Boolean);
+      if (!words.length) continue;
+      var line = words[0];
+      for (var i = 1; i < words.length; i++) {
+        var test = line + " " + words[i];
+        if (ctx.measureText(test).width <= maxWidth) {
+          line = test;
+        } else {
+          out.push(line);
+          line = words[i];
+        }
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
+  function renderMarinaCertificateCanvasPng(certData) {
+    var W = 1654;
+    var H = 2339;
+    var MARGIN_X = 168;
+    var CONTENT_W = W - MARGIN_X * 2;
+    var INK = "#374151";
+    var INK_DARK = "#1f2937";
+    var BORDER = "#334155";
+    var FONT_STACK = '"Helvetica Neue", Arial, Helvetica, sans-serif';
+
+    var crestUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHILIPPINES_CREST_SVG);
+    var sigUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
+    var logoUrl = window.__MARINA_LOGO__ || "/static/media/marina-logo.png";
+
+    return Promise.all([
+      loadCanvasImage(crestUrl),
+      loadCanvasImage(logoUrl),
+      loadCanvasImage(sigUrl),
+      loadCanvasImage(certData.qrDataUrl || ""),
+      loadCanvasImage(certData.photo || "")
+    ]).then(function (imgs) {
+      var crestImg = imgs[0];
+      var logoImg = imgs[1];
+      var sigImg = imgs[2];
+      var qrImg = imgs[3];
+      var photoImg = imgs[4];
+
+      var canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      var ctx = canvas.getContext("2d");
+
+      // White A4 sheet
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+
+      var y = 104;
+
+      // 1. Philippines Coat of Arms Crest
+      if (crestImg) {
+        var crestW = 132;
+        var crestH = 142;
+        ctx.drawImage(crestImg, (W - crestW) / 2, y, crestW, crestH);
+        y += crestH + 10;
+      } else {
+        y += 140;
+      }
+
+      // 2. Republic & Convention Header
+      ctx.fillStyle = INK_DARK;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+
+      ctx.font = "700 25px " + FONT_STACK;
+      ctx.fillText("REPUBLIC OF THE PHILIPPINES", W / 2, y);
+      y += 50;
+
+      ctx.font = "700 24px " + FONT_STACK;
+      ctx.fillText("CERTIFICATE ISSUED UNDER THE PROVISIONS OF THE INTERNATIONAL", W / 2, y);
+      y += 30;
+      ctx.fillText("CONVENTION ON STANDARDS OF TRAINING, CERTIFICATION AND WATCHKEEPING", W / 2, y);
+      y += 30;
+      ctx.fillText("FOR SEAFARERS, 1978, AS AMENDED", W / 2, y);
+      y += 66;
+
+      // 3. Lead-in & Holder Name
+      ctx.fillStyle = INK;
+      ctx.font = "400 24px " + FONT_STACK;
+      ctx.fillText("The Government of the Republic of the Philippines,", W / 2, y);
+      y += 30;
+      ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, y);
+      y += 66;
+
+      var fullName = String(certData.fullName || "SEAFARER NAME").trim().toUpperCase();
+      ctx.fillStyle = "#334155";
+      ctx.font = "700 44px " + FONT_STACK;
+      while (ctx.measureText(fullName).width > CONTENT_W && parseInt(ctx.font, 10) > 26) {
+        var curSz = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
+        ctx.font = "700 " + (curSz - 2) + "px " + FONT_STACK;
+      }
+      ctx.fillText(fullName, W / 2, y);
+      var nameW = ctx.measureText(fullName).width;
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo((W - nameW) / 2, y + 7);
+      ctx.lineTo((W + nameW) / 2, y + 7);
+      ctx.stroke();
+      y += 52;
+
+      // 4. Qualification Paragraph
+      var regRaw = String(certData.regulationNo || "II/1").trim();
+      var regPhrase = /^regulation\s+/i.test(regRaw) ? regRaw : ("Regulation " + regRaw);
+      var qualText = "has been duly qualified in accordance with the provisions of " + regPhrase + " of the STCW Convention, 1978, as amended, and has been found competent to perform the following functions, at the level specified, subject to any limitation indicated, as follows:";
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = INK;
+      ctx.font = "400 23px " + FONT_STACK;
+      var qualLines = wrapCanvasLines(ctx, [qualText], CONTENT_W);
+      for (var q = 0; q < qualLines.length; q++) {
+        ctx.fillText(qualLines[q], MARGIN_X, y);
+        y += 31;
+      }
+      y += 14;
+
+      // 5. Table 1 (FUNCTION | LEVEL | LIMITATIONS APPLYING (IF ANY))
+      var t1Col1 = Math.round(CONTENT_W * 0.50);
+      var t1Col2 = Math.round(CONTENT_W * 0.17);
+      var t1Col3 = CONTENT_W - t1Col1 - t1Col2;
+      var t1HeadH = 58;
+
+      ctx.font = "700 23px " + FONT_STACK;
+      var fnLines = wrapCanvasLines(ctx, formatCertFunctionLines(certData.functionText), t1Col1 - 36);
+      var lvlLines = wrapCanvasLines(ctx, [String(certData.levelText || "OPERATIONAL").toUpperCase()], t1Col2 - 20);
+      var lim1Lines = wrapCanvasLines(ctx, formatCertLimitationsLines(certData.limitations), t1Col3 - 28);
+      var maxT1Lines = Math.max(fnLines.length, lvlLines.length, lim1Lines.length, 1);
+      var t1BodyH = Math.max(250, maxT1Lines * 32 + 96);
+
+      ctx.strokeStyle = BORDER;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(MARGIN_X, y, CONTENT_W, t1HeadH + t1BodyH);
+      ctx.beginPath();
+      ctx.moveTo(MARGIN_X, y + t1HeadH);
+      ctx.lineTo(MARGIN_X + CONTENT_W, y + t1HeadH);
+      ctx.moveTo(MARGIN_X + t1Col1, y);
+      ctx.lineTo(MARGIN_X + t1Col1, y + t1HeadH + t1BodyH);
+      ctx.moveTo(MARGIN_X + t1Col1 + t1Col2, y);
+      ctx.lineTo(MARGIN_X + t1Col1 + t1Col2, y + t1HeadH + t1BodyH);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = INK;
+      ctx.font = "400 22px " + FONT_STACK;
+      ctx.fillText("FUNCTION", MARGIN_X + t1Col1 / 2, y + 36);
+      ctx.fillText("LEVEL", MARGIN_X + t1Col1 + t1Col2 / 2, y + 36);
+      ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + 36);
+
+      var drawCenteredBlock = function (lines, cx, boxTop, boxH, lineH) {
+        var totalH = lines.length * lineH;
+        var startY = boxTop + (boxH - totalH) / 2 + lineH * 0.72;
+        for (var i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], cx, startY + i * lineH);
+        }
+      };
+
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "700 22px " + FONT_STACK;
+      drawCenteredBlock(fnLines, MARGIN_X + t1Col1 / 2, y + t1HeadH, t1BodyH, 31);
+      drawCenteredBlock(lvlLines, MARGIN_X + t1Col1 + t1Col2 / 2, y + t1HeadH, t1BodyH, 31);
+      drawCenteredBlock(lim1Lines, MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + t1HeadH, t1BodyH, 34);
+
+      y += t1HeadH + t1BodyH + 44;
+
+      // 6. Capacity Lead-in Paragraph
+      ctx.textAlign = "left";
+      ctx.fillStyle = INK;
+      ctx.font = "400 23px " + FONT_STACK;
+      var capLeadLines = wrapCanvasLines(ctx, [
+        "The lawful holder of this certificate may serve in the following capacity or capacities specified in the applicable safe manning requirements of the Administration:"
+      ], CONTENT_W);
+      for (var cIdx = 0; cIdx < capLeadLines.length; cIdx++) {
+        ctx.fillText(capLeadLines[cIdx], MARGIN_X, y);
+        y += 31;
+      }
+      y += 14;
+
+      // 7. Table 2 (CAPACITY | LIMITATIONS APPLYING (IF ANY))
+      var t2Col1 = Math.round(CONTENT_W * 0.45);
+      var t2Col2 = CONTENT_W - t2Col1;
+      var t2HeadH = 58;
+
+      ctx.font = "700 23px " + FONT_STACK;
+      var capLines = wrapCanvasLines(ctx, [String(certData.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH").toUpperCase()], t2Col1 - 36);
+      var lim2Lines = wrapCanvasLines(ctx, formatCertLimitationsLines(certData.limitations), t2Col2 - 36);
+      var maxT2Lines = Math.max(capLines.length, lim2Lines.length, 1);
+      var t2BodyH = Math.max(220, maxT2Lines * 32 + 86);
+
+      ctx.strokeStyle = BORDER;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(MARGIN_X, y, CONTENT_W, t2HeadH + t2BodyH);
+      ctx.beginPath();
+      ctx.moveTo(MARGIN_X, y + t2HeadH);
+      ctx.lineTo(MARGIN_X + CONTENT_W, y + t2HeadH);
+      ctx.moveTo(MARGIN_X + t2Col1, y);
+      ctx.lineTo(MARGIN_X + t2Col1, y + t2HeadH + t2BodyH);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = INK;
+      ctx.font = "400 22px " + FONT_STACK;
+      ctx.fillText("CAPACITY", MARGIN_X + t2Col1 / 2, y + 36);
+      ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t2Col1 + t2Col2 / 2, y + 36);
+
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "700 22px " + FONT_STACK;
+      drawCenteredBlock(capLines, MARGIN_X + t2Col1 / 2, y + t2HeadH, t2BodyH, 31);
+      drawCenteredBlock(lim2Lines, MARGIN_X + t2Col1 + t2Col2 / 2, y + t2HeadH, t2BodyH, 34);
+
+      y += t2HeadH + t2BodyH + 46;
+
+      // 8. MARINA Seal (Left) + Administrator Signature (Right)
+      var logoCenterX = MARGIN_X + Math.round(CONTENT_W * 0.21);
+      if (logoImg) {
+        var mW = 152;
+        var mH = Math.round((logoImg.height / (logoImg.width || 1)) * mW);
+        ctx.drawImage(logoImg, logoCenterX - mW / 2, y + 12, mW, mH);
+      }
+
+      var sigCenterX = MARGIN_X + Math.round(CONTENT_W * 0.76);
+      if (sigImg) {
+        ctx.drawImage(sigImg, sigCenterX - 150, y - 16, 300, 108);
+      }
+      var sigY = y + 88;
+      ctx.textAlign = "center";
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "700 21px " + FONT_STACK;
+      ctx.fillText("Atty. HERNANI N. FABIA", sigCenterX, sigY);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sigCenterX - 145, sigY + 11);
+      ctx.lineTo(sigCenterX + 145, sigY + 11);
+      ctx.stroke();
+
+      ctx.fillStyle = INK;
+      ctx.font = "400 21px " + FONT_STACK;
+      ctx.fillText("Administrator", sigCenterX, sigY + 38);
+      ctx.font = "700 21px " + FONT_STACK;
+      ctx.fillText("MARITIME INDUSTRY AUTHORITY", sigCenterX, sigY + 66);
+      ctx.font = "400 18px " + FONT_STACK;
+      ctx.fillText("Bonifacio Drive corner 20th Street,", sigCenterX, sigY + 91);
+      ctx.fillText("Port Area, Manila, 1018 Philippines", sigCenterX, sigY + 114);
+
+      y = Math.max(y + 215, sigY + 158);
+
+      // 9. Shipboard Original Copy Notice + Site Verify URL
+      ctx.textAlign = "left";
+      ctx.fillStyle = INK;
+      ctx.font = "400 22px " + FONT_STACK;
+      var noticeLines = wrapCanvasLines(ctx, [
+        "This certificate must be kept available in its original form on board the ship on which the lawful holder is serving as required under regulation I/2, paragraph 11 of the convention."
+      ], CONTENT_W);
+      for (var nIdx = 0; nIdx < noticeLines.length; nIdx++) {
+        ctx.fillText(noticeLines[nIdx], MARGIN_X, y);
+        y += 32;
+      }
+      ctx.fillText("https://online-appointmentmarinagov.ph/verify-id-certificate", MARGIN_X, y + 4);
+      y += 66;
+
+      // 10. Bottom Section: Vertical SN + Metadata Rows + QR Code + Officer Portrait
+      var serialStr = String(certData.serialNumber || "").trim();
+      var certNoStr = String(certData.certificateNo || serialStr || "--").trim();
+      var issueStr = formatCertDisplayDate(certData.issueDate);
+      var expiryStr = formatCertDisplayDate(certData.expiryDate);
+      var dobStr = formatCertDisplayDate(certData.birthDate);
+
+      var rowsTop = y;
+      var rowStep = 45;
+
+      // Rotated vertical SN on far left
+      if (serialStr) {
+        ctx.save();
+        ctx.translate(108, rowsTop + rowStep * 1.65);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#475569";
+        ctx.font = "700 32px " + FONT_STACK;
+        ctx.fillText("SN: " + serialStr, 0, 0);
+        ctx.restore();
+      }
+
+      // 4 Underlined Metadata Lines
+      var metaRows = [
+        { label: "Certificate No.", val: certNoStr },
+        { label: "Date of issue", val: issueStr },
+        { label: "Date of Expiry", val: expiryStr },
+        { label: "Date of Birth", val: dobStr }
+      ];
+      var labelX = MARGIN_X + 12;
+      var colonX = MARGIN_X + 218;
+      var valX = MARGIN_X + 258;
+      var valLineEndX = MARGIN_X + 584;
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      for (var rIdx = 0; rIdx < metaRows.length; rIdx++) {
+        var ry = rowsTop + rIdx * rowStep + 24;
+        ctx.fillStyle = INK;
+        ctx.font = "400 22px " + FONT_STACK;
+        ctx.fillText(metaRows[rIdx].label, labelX, ry);
+        ctx.fillText(":", colonX, ry);
+        ctx.fillStyle = INK_DARK;
+        ctx.font = "500 23px " + FONT_STACK;
+        var valTxt = String(metaRows[rIdx].val || "--");
+        while (ctx.measureText(valTxt).width > (valLineEndX - valX - 6) && parseInt(ctx.font, 10) > 16) {
+          var vSz = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
+          ctx.font = "500 " + (vSz - 1) + "px " + FONT_STACK;
+        }
+        ctx.fillText(valTxt, valX, ry);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(valX, ry + 8);
+        ctx.lineTo(valLineEndX, ry + 8);
+        ctx.stroke();
+      }
+
+      // Crisp QR Code
+      var qrSize = 212;
+      var qrX = MARGIN_X + 706;
+      var qrY = rowsTop - 2;
+      if (qrImg) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(qrX, qrY, qrSize, qrSize);
+        ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(qrX, qrY, qrSize, qrSize);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "500 18px " + FONT_STACK;
+        ctx.fillText("QR Code", qrX + qrSize / 2, qrY + qrSize / 2);
+      }
+
+      // Officer Portrait (far right)
+      var photoW = 212;
+      var photoH = 224;
+      var photoX = MARGIN_X + CONTENT_W - photoW;
+      var photoY = rowsTop - 10;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(photoX, photoY, photoW, photoH);
+      if (photoImg && photoImg.width && photoImg.height) {
+        var scale = Math.max(photoW / photoImg.width, photoH / photoImg.height);
+        var dw = photoImg.width * scale;
+        var dh = photoImg.height * scale;
+        var dx = photoX + (photoW - dw) / 2;
+        var dy = photoY + (photoH - dh) / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(photoX, photoY, photoW, photoH);
+        ctx.clip();
+        ctx.drawImage(photoImg, dx, dy, dw, dh);
+        ctx.restore();
+      } else {
+        // Clean neutral passport silhouette if officer has no uploaded photo yet
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(photoX, photoY, photoW, photoH);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(photoX, photoY, photoW, photoH);
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath();
+        ctx.arc(photoX + photoW / 2, photoY + 86, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(photoX + photoW / 2, photoY + 206, 68, Math.PI, 0);
+        ctx.fill();
+      }
+
+      // Signature of the holder line at bottom
+      var sigLineY = rowsTop + rowStep * 4 + 86;
+      ctx.textAlign = "left";
+      ctx.fillStyle = INK;
+      ctx.font = "400 20px " + FONT_STACK;
+      var sigLabel = "Signature of the holder of the certificate:";
+      ctx.fillText(sigLabel, MARGIN_X, sigLineY);
+      var sigLabelW = ctx.measureText(sigLabel).width;
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(MARGIN_X + sigLabelW + 14, sigLineY + 2);
+      ctx.lineTo(MARGIN_X + sigLabelW + 314, sigLineY + 2);
+      ctx.stroke();
+
+      return canvas.toDataURL("image/png");
+    });
   }
 
   function fmtDate(val) {
@@ -205,6 +728,10 @@
         date_issued: "",
         date_expired: "",
         type: "COC",
+        function_name: "",
+        level_of_responsibility: "OPERATIONAL",
+        regulation_no: "II/1",
+        capacity: "",
         status: "VALID",
         bucket_status: "Valid",
         action: "",
@@ -296,6 +823,7 @@
       issue_date: src.issue_date || "",
       expiry_date: src.expiry_date || "",
       revalidation_date: src.revalidation_date || "--",
+      birth_date: src.birth_date || "",
       limitations: lims || "NONE",
       remarks: src.remarks || "Verified MARINA MISMO Record",
       photo: src.photo || src.image_url || src.document_url || "/officer_image/adamu.png"
@@ -368,6 +896,7 @@
       previewDoc: null,
       confirmModal: null,
       qrModal: null,
+      certImageModal: null,
       qrPreviewCache: {}
     };
 
@@ -736,6 +1265,7 @@
         ? { payload: self.state.userRecordForm }
         : { record_type: activeType, payload: self.state.userRecordForm };
 
+      var submittedRecForm = Object.assign({}, self.state.userRecordForm);
       self.setState({ saving: true });
       self.api(url, {
         method: method,
@@ -749,6 +1279,11 @@
             userRecordForm: defaultRecordPayload(activeType)
           });
           self.openUserDetail(detail.user.id, activeType);
+          if (activeType === "certificate" && !editId) {
+            var savedRec = (res.data && res.data.data) || {};
+            var savedPayload = savedRec.payload || submittedRecForm;
+            self.openCertImageFromUserRecord(savedPayload, detail.user, savedRec.qr_data_url || "");
+          }
         } else {
           self.notify("error", (res.data && res.data.message) || "Failed to save record.");
         }
@@ -763,16 +1298,21 @@
       var isEdit = Boolean(self.state.certEditingId);
       var url = isEdit ? "/api/admin/certificates/" + encodeURIComponent(self.state.certEditingId) : "/api/admin/certificates";
       var method = isEdit ? "PUT" : "POST";
+      var submittedCertForm = Object.assign({}, self.state.certForm);
       self.setState({ saving: true });
       self.api(url, {
         method: method,
-        body: JSON.stringify(self.state.certForm)
+        body: JSON.stringify(submittedCertForm)
       }).then(function (res) {
         self.setState({ saving: false });
         if (res.ok) {
           self.notify("success", (res.data && res.data.message) || "Verified certificate saved.");
           self.setState({ showCertModal: false, certEditingId: null });
           self.loadSectionData("certificates");
+          if (!isEdit) {
+            var savedCert = (res.data && res.data.data) || submittedCertForm;
+            self.openCertImageFromVerifiedCert(savedCert);
+          }
         } else {
           self.notify("error", (res.data && res.data.message) || "Failed to save certificate.");
         }
@@ -949,6 +1489,162 @@
           document.body.removeChild(ta2);
           done();
         } catch (e) {}
+      }
+    };
+
+    this.generateAndShowCertImage = function (certInput) {
+      var info = Object.assign({}, certInput || {});
+      var serial = String(info.serialNumber || info.certificateNo || "").trim();
+      if (!serial) {
+        self.notify("error", "Enter a certificate Serial Number first to generate the certificate image.");
+        return;
+      }
+      var modalState = {
+        serialNumber: serial,
+        certificateNo: info.certificateNo || serial,
+        fullName: info.fullName || "SEAFARER NAME",
+        birthDate: info.birthDate || "--",
+        issueDate: info.issueDate || "--",
+        expiryDate: info.expiryDate || "--",
+        functionText: info.functionText || "",
+        levelText: info.levelText || "OPERATIONAL",
+        regulationNo: info.regulationNo || "II/1",
+        capacityText: info.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        limitations: info.limitations || "None",
+        photo: info.photo || "",
+        status: info.status || "VALID",
+        qrUrl: info.qrUrl || buildSiteQrUrl(serial),
+        qrDataUrl: info.qrDataUrl || "",
+        dobDraft: (info.birthDate && info.birthDate !== "--") ? String(info.birthDate) : "",
+        dataUrl: "",
+        loading: true
+      };
+      self.setState({ certImageModal: modalState });
+
+      var cachedQr = self.state.qrPreviewCache[serial];
+      var qrPromise = modalState.qrDataUrl
+        ? Promise.resolve(modalState.qrDataUrl)
+        : (cachedQr && cachedQr.dataUrl)
+          ? Promise.resolve(cachedQr.dataUrl)
+          : self.api("/api/admin/qr-code?serial_number=" + encodeURIComponent(serial), { method: "GET" })
+              .then(function (res) {
+                if (res && res.ok && res.data && res.data.data_url) {
+                  var updCache = Object.assign({}, self.state.qrPreviewCache);
+                  updCache[serial] = { loading: false, dataUrl: res.data.data_url, qrUrl: res.data.qr_url || modalState.qrUrl };
+                  self.setState({ qrPreviewCache: updCache });
+                  return res.data.data_url;
+                }
+                return "";
+              })
+              .catch(function () { return ""; });
+
+      qrPromise.then(function (resolvedQr) {
+        modalState.qrDataUrl = resolvedQr || "";
+        return renderMarinaCertificateCanvasPng(modalState);
+      }).then(function (pngDataUrl) {
+        if (!self.state.certImageModal || self.state.certImageModal.serialNumber !== serial) return;
+        self.setState({
+          certImageModal: Object.assign({}, self.state.certImageModal, {
+            qrDataUrl: modalState.qrDataUrl,
+            dataUrl: pngDataUrl,
+            loading: false
+          })
+        });
+      }).catch(function () {
+        if (!self.state.certImageModal || self.state.certImageModal.serialNumber !== serial) return;
+        self.setState({
+          certImageModal: Object.assign({}, self.state.certImageModal, { loading: false })
+        });
+        self.notify("error", "Failed to render printable certificate image.");
+      });
+    };
+
+    this.openCertImageFromVerifiedCert = function (c) {
+      if (!c) return;
+      var serial = String(c.serial_number || c.certificate_no || c.certificate_number || "").trim();
+      var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
+      self.generateAndShowCertImage({
+        serialNumber: serial,
+        certificateNo: c.certificate_no || c.certificate_number || serial,
+        fullName: c.full_name || "SEAFARER NAME",
+        birthDate: c.birth_date || "--",
+        issueDate: c.issue_date || "--",
+        expiryDate: c.expiry_date || "--",
+        functionText: c.function_name || c.title_of_certificate || "",
+        levelText: c.level_of_responsibility || "OPERATIONAL",
+        regulationNo: c.regulation_no || "II/1",
+        capacityText: c.capacity || c.title_of_certificate || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        limitations: c.limitations || "None",
+        photo: c.photo || c.image_url || c.document_url || "",
+        status: c.status || "VALID",
+        qrUrl: c.qr_url || buildSiteQrUrl(serial),
+        qrDataUrl: c.qr_data_url || (cachedQr && cachedQr.dataUrl) || ""
+      });
+    };
+
+    this.openCertImageFromUserRecord = function (p, userObj, qrDataUrl) {
+      var rec = p || {};
+      var u = userObj || {};
+      var serial = String(rec.serial_no || rec.serial_number || rec.certificate_no || "").trim();
+      var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
+      self.generateAndShowCertImage({
+        serialNumber: serial,
+        certificateNo: rec.certificate_no || serial,
+        fullName: fullNameOf(u),
+        birthDate: rec.birth_date || u.birth_date || "--",
+        issueDate: rec.date_issued || rec.issue_date || "--",
+        expiryDate: rec.date_expired || rec.expiry_date || "--",
+        functionText: rec.function_name || rec.name || "",
+        levelText: rec.level_of_responsibility || "OPERATIONAL",
+        regulationNo: rec.regulation_no || "II/1",
+        capacityText: rec.capacity || rec.name || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        limitations: rec.limitation || rec.limitations || "None",
+        photo: u.photo || "",
+        status: rec.status || rec.bucket_status || "VALID",
+        qrUrl: rec.qr_code || buildSiteQrUrl(serial),
+        qrDataUrl: qrDataUrl || (cachedQr && cachedQr.dataUrl) || ""
+      });
+    };
+
+    this.printCertImage = function (dataUrl, titleText) {
+      if (!dataUrl) return;
+      try {
+        var iframe = document.createElement("iframe");
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.style.border = "0";
+        iframe.setAttribute("aria-hidden", "true");
+        document.body.appendChild(iframe);
+        var doc = iframe.contentWindow && iframe.contentWindow.document;
+        if (!doc) {
+          document.body.removeChild(iframe);
+          self.notify("error", "Print frame could not be initialized.");
+          return;
+        }
+        doc.open();
+        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#fff;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;}</style></head><body></body></html>');
+        doc.close();
+        doc.title = String(titleText || "MARINA Certificate");
+        var imgEl = doc.createElement("img");
+        imgEl.alt = String(titleText || "MARINA Certificate");
+        imgEl.onload = function () {
+          setTimeout(function () {
+            try {
+              iframe.contentWindow.focus();
+              iframe.contentWindow.print();
+            } catch (e) {}
+            setTimeout(function () {
+              if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 1500);
+          }, 120);
+        };
+        imgEl.src = dataUrl;
+        doc.body.appendChild(imgEl);
+      } catch (e) {
+        self.notify("error", "Unable to open print preview.");
       }
     };
   }
@@ -1658,6 +2354,10 @@
                               self.renderField("Type", "type", st.userRecordForm.type, setRf, { options: ["COC", "COP", "COE", "GOC"] }),
                               self.renderField("Date Issued", "date_issued", st.userRecordForm.date_issued, setRf, { placeholder: "MM/DD/YYYY" }),
                               self.renderField("Date Expired", "date_expired", st.userRecordForm.date_expired, setRf, { placeholder: "MM/DD/YYYY" }),
+                              self.renderField("Regulation No.", "regulation_no", st.userRecordForm.regulation_no, setRf, { placeholder: "e.g., II/1" }),
+                              self.renderField("Level of Responsibility", "level_of_responsibility", st.userRecordForm.level_of_responsibility, setRf, { options: ["OPERATIONAL", "MANAGEMENT", "SUPPORT"] }),
+                              self.renderField("Function", "function_name", st.userRecordForm.function_name, setRf, { colClass: "adm-field adm-col-span-2", placeholder: "e.g., Navigation / Cargo handling and stowage" }),
+                              self.renderField("Capacity", "capacity", st.userRecordForm.capacity, setRf, { colClass: "adm-field adm-col-span-2", placeholder: "e.g., OFFICER IN CHARGE OF A NAVIGATIONAL WATCH" }),
                               self.renderField("Limitation", "limitation", st.userRecordForm.limitation, setRf),
                               self.renderField("Status Tab", "bucket_status", st.userRecordForm.bucket_status, function (ev) {
                                 var bVal = ev.target.value;
@@ -1696,24 +2396,33 @@
                                     ? React.createElement("img", { src: cachedPreview.dataUrl, alt: "QR " + formSerial, className: "adm-qr-thumb" })
                                     : null,
                                   React.createElement("div", { className: "adm-qr-form-info" },
-                                    React.createElement("div", { className: "adm-cell-strong" }, "Site Verification QR Code"),
+                                    React.createElement("div", { className: "adm-cell-strong" }, "Site Verification QR Code & Printable Certificate"),
                                     React.createElement("div", { className: "adm-mono adm-cell-muted adm-qr-url-preview" }, formQrUrl)
                                   ),
-                                  React.createElement("button", {
-                                    type: "button",
-                                    className: "adm-btn adm-btn-sm adm-btn-ghost",
-                                    onClick: function () {
-                                      self.openQrModal({
-                                        serialNumber: formSerial,
-                                        certificateNo: st.userRecordForm.certificate_no,
-                                        holderName: fullNameOf(du),
-                                        status: st.userRecordForm.status || "VALID",
-                                        subtitle: st.userRecordForm.name || st.userRecordForm.type,
-                                        qrUrl: formQrUrl,
-                                        dataUrl: (cachedPreview && cachedPreview.dataUrl) || ""
-                                      });
-                                    }
-                                  }, ICONS.qr(14), React.createElement("span", null, "Generate / View QR"))
+                                  React.createElement("div", { className: "adm-qr-strip-actions" },
+                                    React.createElement("button", {
+                                      type: "button",
+                                      className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                      onClick: function () {
+                                        self.openCertImageFromUserRecord(st.userRecordForm, du, (cachedPreview && cachedPreview.dataUrl) || "");
+                                      }
+                                    }, ICONS.certdoc(14), React.createElement("span", null, "View Certificate Image")),
+                                    React.createElement("button", {
+                                      type: "button",
+                                      className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                      onClick: function () {
+                                        self.openQrModal({
+                                          serialNumber: formSerial,
+                                          certificateNo: st.userRecordForm.certificate_no,
+                                          holderName: fullNameOf(du),
+                                          status: st.userRecordForm.status || "VALID",
+                                          subtitle: st.userRecordForm.name || st.userRecordForm.type,
+                                          qrUrl: formQrUrl,
+                                          dataUrl: (cachedPreview && cachedPreview.dataUrl) || ""
+                                        });
+                                      }
+                                    }, ICONS.qr(14), React.createElement("span", null, "View QR"))
+                                  )
                                 );
                               })()
                             )
@@ -1959,6 +2668,16 @@
                                           serialVal
                                             ? React.createElement("button", {
                                                 type: "button",
+                                                title: "View & Print Certificate Image",
+                                                className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                                onClick: function () {
+                                                  self.openCertImageFromUserRecord(p, du, qrDataUrl);
+                                                }
+                                              }, ICONS.certdoc(14), React.createElement("span", null, "Cert"))
+                                            : null,
+                                          serialVal
+                                            ? React.createElement("button", {
+                                                type: "button",
                                                 title: "Open QR Code Modal",
                                                 className: "adm-btn adm-btn-sm adm-btn-ghost",
                                                 onClick: function () {
@@ -2181,6 +2900,16 @@
                                 React.createElement("td", { className: "adm-mono" }, (c.issue_date || "-") + " · " + (c.expiry_date || "-")),
                                 React.createElement("td", null, React.createElement("span", { className: statusClass(c.status) }, c.status || "VALID")),
                                 React.createElement("td", { className: "adm-ta-r adm-actions-cell" },
+                                  serialVal
+                                    ? React.createElement("button", {
+                                        type: "button",
+                                        className: "adm-btn adm-btn-sm adm-btn-ghost",
+                                        title: "View & Print Certificate Image",
+                                        onClick: function () {
+                                          self.openCertImageFromVerifiedCert(c);
+                                        }
+                                      }, ICONS.certdoc(14), React.createElement("span", null, "Cert"))
+                                    : null,
                                   serialVal
                                     ? React.createElement("button", {
                                         type: "button",
@@ -2563,11 +3292,12 @@
                       self.renderField("Regulation No.", "regulation_no", cf.regulation_no, setCf),
                       self.renderField("Capacity", "capacity", cf.capacity, setCf),
                       self.renderField("Status", "status", cf.status, setCf, { options: ["VALID", "ON HOLD", "EXPIRED", "REVOKED"] }),
-                      self.renderField("Issue Date", "issue_date", cf.issue_date, setCf, { placeholder: "e.g. October 13, 2025" }),
-                      self.renderField("Expiry Date", "expiry_date", cf.expiry_date, setCf, { placeholder: "e.g. October 13, 2030" }),
+                      self.renderField("Issue Date", "issue_date", cf.issue_date, setCf, { placeholder: "e.g. June 19, 2024" }),
+                      self.renderField("Expiry Date", "expiry_date", cf.expiry_date, setCf, { placeholder: "e.g. June 19, 2029" }),
+                      self.renderField("Date of Birth", "birth_date", cf.birth_date, setCf, { placeholder: "e.g. August 15, 1994" }),
                       self.renderField("Revalidation Date", "revalidation_date", cf.revalidation_date, setCf),
                       self.renderField("Limitations (comma-separated)", "limitations", cf.limitations, setCf, { colClass: "adm-field adm-col-span-2" }),
-                      self.renderField("Remarks", "remarks", cf.remarks, setCf),
+                      self.renderField("Remarks", "remarks", cf.remarks, setCf, { colClass: "adm-field adm-col-span-3" }),
                       React.createElement("div", { className: "adm-field adm-col-span-3" },
                         React.createElement("label", { className: "adm-label" }, "Officer Portrait (URL or Upload Image)"),
                         React.createElement("div", { className: "adm-inline-file" },
@@ -2589,24 +3319,33 @@
                             ? React.createElement("img", { src: cachedCf.dataUrl, alt: "QR " + cfSerial, className: "adm-qr-thumb" })
                             : null,
                           React.createElement("div", { className: "adm-qr-form-info" },
-                            React.createElement("div", { className: "adm-cell-strong" }, "Site Verification QR Code"),
+                            React.createElement("div", { className: "adm-cell-strong" }, "Site Verification QR Code & Printable Certificate"),
                             React.createElement("div", { className: "adm-mono adm-cell-muted adm-qr-url-preview" }, cfQrUrl)
                           ),
-                          React.createElement("button", {
-                            type: "button",
-                            className: "adm-btn adm-btn-sm adm-btn-ghost",
-                            onClick: function () {
-                              self.openQrModal({
-                                serialNumber: cfSerial,
-                                certificateNo: cf.certificate_no,
-                                holderName: cf.full_name,
-                                status: cf.status || "VALID",
-                                subtitle: cf.capacity || cf.title_of_certificate,
-                                qrUrl: cfQrUrl,
-                                dataUrl: (cachedCf && cachedCf.dataUrl) || ""
-                              });
-                            }
-                          }, ICONS.qr(14), React.createElement("span", null, "Generate / View QR"))
+                          React.createElement("div", { className: "adm-qr-strip-actions" },
+                            React.createElement("button", {
+                              type: "button",
+                              className: "adm-btn adm-btn-sm adm-btn-ghost",
+                              onClick: function () {
+                                self.openCertImageFromVerifiedCert(cf);
+                              }
+                            }, ICONS.certdoc(14), React.createElement("span", null, "View Certificate Image")),
+                            React.createElement("button", {
+                              type: "button",
+                              className: "adm-btn adm-btn-sm adm-btn-ghost",
+                              onClick: function () {
+                                self.openQrModal({
+                                  serialNumber: cfSerial,
+                                  certificateNo: cf.certificate_no,
+                                  holderName: cf.full_name,
+                                  status: cf.status || "VALID",
+                                  subtitle: cf.capacity || cf.title_of_certificate,
+                                  qrUrl: cfQrUrl,
+                                  dataUrl: (cachedCf && cachedCf.dataUrl) || ""
+                                });
+                              }
+                            }, ICONS.qr(14), React.createElement("span", null, "View QR"))
+                          )
                         );
                       })()
                     );
@@ -2758,6 +3497,81 @@
                     }, ICONS.download(14), React.createElement("span", null, "Download QR (PNG)"))
                   : null,
                 React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ qrModal: null }); } }, "Close")
+              )
+            )
+          )
+        : null,
+
+      /* ====== MODAL: PRINTABLE CERTIFICATE IMAGE (ADMIN ONLY) ====== */
+      st.certImageModal
+        ? React.createElement("div", { className: "adm-modal-backdrop", onClick: function (ev) { if (ev.target === ev.currentTarget) self.setState({ certImageModal: null }); } },
+            React.createElement("div", { className: "adm-modal-dialog adm-cert-modal-box" },
+              React.createElement("div", { className: "adm-modal-head" },
+                React.createElement("h4", null, "Printable MARINA Certificate Image"),
+                React.createElement("button", { type: "button", className: "adm-modal-x", onClick: function () { self.setState({ certImageModal: null }); } }, "\u00d7")
+              ),
+              React.createElement("div", { className: "adm-modal-body" },
+                React.createElement("div", { className: "adm-cert-toolbar" },
+                  React.createElement("div", { className: "adm-cert-meta-block" },
+                    React.createElement("div", { className: "adm-cell-strong" }, st.certImageModal.fullName),
+                    React.createElement("div", { className: "adm-qr-badges" },
+                      React.createElement("span", { className: "adm-mono" }, "SN: " + st.certImageModal.serialNumber),
+                      React.createElement("span", { className: "adm-mono" }, "Cert No: " + st.certImageModal.certificateNo),
+                      React.createElement("span", { className: statusClass(st.certImageModal.status) }, st.certImageModal.status || "VALID")
+                    )
+                  ),
+                  React.createElement("form", {
+                    className: "adm-cert-dob-form",
+                    onSubmit: function (ev) {
+                      ev.preventDefault();
+                      var nextDob = String(st.certImageModal.dobDraft || "").trim() || "--";
+                      self.generateAndShowCertImage(Object.assign({}, st.certImageModal, { birthDate: nextDob }));
+                    }
+                  },
+                    React.createElement("label", { className: "adm-label", style: { whiteSpace: "nowrap" } }, "Date of Birth"),
+                    React.createElement("input", {
+                      type: "text",
+                      className: "adm-input adm-cert-dob-input",
+                      placeholder: "e.g. August 15, 1994",
+                      value: st.certImageModal.dobDraft || "",
+                      onChange: function (ev) {
+                        var v = ev.target.value;
+                        self.setState({ certImageModal: Object.assign({}, st.certImageModal, { dobDraft: v }) });
+                      }
+                    }),
+                    React.createElement("button", { type: "submit", className: "adm-btn adm-btn-sm adm-btn-ghost" }, ICONS.refresh(13), React.createElement("span", null, "Apply"))
+                  )
+                ),
+                React.createElement("div", { className: "adm-cert-stage" },
+                  st.certImageModal.loading
+                    ? React.createElement("div", { className: "adm-loading" }, "Rendering MARINA STCW certificate image...")
+                    : st.certImageModal.dataUrl
+                      ? React.createElement("img", {
+                          src: st.certImageModal.dataUrl,
+                          alt: "MARINA Certificate - " + st.certImageModal.fullName,
+                          className: "adm-cert-sheet-img"
+                        })
+                      : React.createElement("div", { className: "adm-loading" }, "Certificate preview unavailable.")
+                )
+              ),
+              React.createElement("div", { className: "adm-modal-foot" },
+                st.certImageModal.dataUrl
+                  ? React.createElement("button", {
+                      type: "button",
+                      className: "adm-btn adm-btn-ghost",
+                      onClick: function () {
+                        self.printCertImage(st.certImageModal.dataUrl, "MARINA Certificate - " + st.certImageModal.fullName);
+                      }
+                    }, ICONS.printer(14), React.createElement("span", null, "Print Certificate"))
+                  : null,
+                st.certImageModal.dataUrl
+                  ? React.createElement("a", {
+                      href: st.certImageModal.dataUrl,
+                      download: "MARINA-Certificate-" + st.certImageModal.serialNumber + ".png",
+                      className: "adm-btn adm-btn-primary"
+                    }, ICONS.download(14), React.createElement("span", null, "Download Certificate (PNG)"))
+                  : null,
+                React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ certImageModal: null }); } }, "Close")
               )
             )
           )

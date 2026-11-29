@@ -3148,7 +3148,14 @@ app.post('/api/admin/users/:id/records', async (req: Request, res: Response) => 
   if (error || !inserted) {
     return res.status(500).json({ message: error?.message || 'Failed to add user record.' });
   }
-  return res.status(201).json({ message: 'Record added under user account.', data: inserted });
+  let qrMeta: { qr_url?: string; qr_data_url?: string } = {};
+  if (recordType === 'certificate') {
+    const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
+    if (serialVal) {
+      qrMeta = await generateCertificateQrAssets(serialVal);
+    }
+  }
+  return res.status(201).json({ message: 'Record added under user account.', data: { ...inserted, ...qrMeta } });
 });
 
 app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
@@ -3176,7 +3183,14 @@ app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
     .select('id, user_id, record_type, payload, created_at, updated_at')
     .single();
   if (error || !updated) return res.status(500).json({ message: 'Failed to update record.' });
-  return res.status(200).json({ message: 'Record updated.', data: updated });
+  let qrMeta: { qr_url?: string; qr_data_url?: string } = {};
+  if (existing.record_type === 'certificate') {
+    const serialVal = String(merged.serial_no || merged.serial_number || merged.certificate_no || '').trim();
+    if (serialVal) {
+      qrMeta = await generateCertificateQrAssets(serialVal);
+    }
+  }
+  return res.status(200).json({ message: 'Record updated.', data: { ...updated, ...qrMeta } });
 });
 
 app.delete('/api/admin/records/:recordId', async (req: Request, res: Response) => {
@@ -3190,18 +3204,96 @@ app.delete('/api/admin/records/:recordId', async (req: Request, res: Response) =
 });
 
 // Admin Verified Certificates CRUD (public.certificates)
+async function upsertCertBirthDateMeta(
+  supabase: SupabaseClient,
+  serialNumber: string,
+  birthDate: string
+): Promise<void> {
+  const cleanSerial = String(serialNumber || '').trim().toUpperCase();
+  const cleanDob = String(birthDate || '').trim();
+  if (!cleanSerial) return;
+  try {
+    const { data: rows } = await supabase
+      .from('user_records')
+      .select('id, payload')
+      .eq('record_type', 'cert_meta');
+    const existing = (rows || []).find(
+      (r: any) => String(r?.payload?.serial_number || '').trim().toUpperCase() === cleanSerial
+    );
+    if (existing) {
+      await supabase
+        .from('user_records')
+        .update({
+          payload: { ...(existing.payload || {}), serial_number: cleanSerial, birth_date: cleanDob },
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id);
+      return;
+    }
+    if (!cleanDob) return;
+    const anchor = await getAnchorUserForGlobalSchedules(supabase);
+    if (!anchor) return;
+    await supabase.from('user_records').insert({
+      user_id: anchor.id,
+      user_email: anchor.email,
+      record_type: 'cert_meta',
+      payload: { serial_number: cleanSerial, birth_date: cleanDob },
+    });
+  } catch {
+    // Non-fatal optional metadata store
+  }
+}
+
 app.get('/api/admin/certificates', async (req: Request, res: Response) => {
   const ctx = await requireAdmin(req, res);
   if (!ctx) return;
   const { supabase } = ctx;
-  const { data, error } = await supabase.from('certificates').select('*').order('updated_at', { ascending: false });
-  if (error) return res.status(500).json({ message: 'Failed to load verified certificates.' });
+  const [certsRes, usersRes, metaRes] = await Promise.all([
+    supabase.from('certificates').select('*').order('updated_at', { ascending: false }),
+    supabase.from('users').select('id, first_name, middle_name, last_name, suffix, birth_date, photo'),
+    supabase.from('user_records').select('user_id, record_type, payload').in('record_type', ['cert_meta', 'certificate']),
+  ]);
+  if (certsRes.error) return res.status(500).json({ message: 'Failed to load verified certificates.' });
+
+  const userById: Record<string, any> = {};
+  const userByName: Record<string, any> = {};
+  for (const u of usersRes.data || []) {
+    userById[u.id] = u;
+    const normName = [u.first_name, u.middle_name, u.last_name, u.suffix]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+    if (normName) userByName[normName] = u;
+  }
+
+  const dobBySerial: Record<string, string> = { '66870975': 'August 15, 1994' };
+  for (const rec of metaRes.data || []) {
+    const p = rec?.payload || {};
+    if (rec.record_type === 'cert_meta') {
+      const sn = String(p.serial_number || '').trim().toUpperCase();
+      if (sn && p.birth_date !== undefined) dobBySerial[sn] = String(p.birth_date || '').trim();
+    } else if (rec.record_type === 'certificate') {
+      const sn = String(p.serial_no || p.serial_number || p.certificate_no || '').trim().toUpperCase();
+      const linkedUser = userById[rec.user_id];
+      const dob = String(p.birth_date || linkedUser?.birth_date || '').trim();
+      if (sn && dob && !dobBySerial[sn]) dobBySerial[sn] = dob;
+    }
+  }
+
   const enriched = await Promise.all(
-    (data || []).map(async (c: any) => {
+    (certsRes.data || []).map(async (c: any) => {
       const serialVal = String(c.serial_number || c.certificate_no || '').trim();
+      const serialUpper = serialVal.toUpperCase();
+      const normName = String(c.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      const matchedUser = userByName[normName];
+      const birthDate = dobBySerial[serialUpper] || String(matchedUser?.birth_date || '').trim();
       const qrAssets = serialVal ? await generateCertificateQrAssets(serialVal) : { qr_url: '', qr_data_url: '' };
       return {
         ...c,
+        birth_date: birthDate,
+        photo: c.photo || c.image_url || c.document_url || matchedUser?.photo || '/officer_image/adamu.png',
         qr_url: qrAssets.qr_url,
         qr_data_url: qrAssets.qr_data_url,
       };
@@ -3303,10 +3395,14 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     console.error('[Admin insert cert error]', error?.message);
     return res.status(500).json({ message: error?.message || 'Failed to add verified certificate.' });
   }
+  const birthDate = String(d.birth_date || '').trim();
+  if (birthDate) {
+    await upsertCertBirthDateMeta(supabase, serialNumber, birthDate);
+  }
   const qrAssets = await generateCertificateQrAssets(serialNumber);
   return res.status(201).json({
     message: 'Verified certificate added to Supabase.',
-    data: { ...inserted, ...qrAssets },
+    data: { ...inserted, birth_date: birthDate, ...qrAssets },
   });
 });
 
@@ -3366,10 +3462,14 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
   if (error || !updated) {
     return res.status(500).json({ message: error?.message || 'Failed to update certificate.' });
   }
+  const birthDate = d.birth_date !== undefined ? String(d.birth_date || '').trim() : '';
+  if (d.birth_date !== undefined) {
+    await upsertCertBirthDateMeta(supabase, serialNumber, birthDate);
+  }
   const qrAssets = await generateCertificateQrAssets(serialNumber);
   return res.status(200).json({
     message: 'Verified certificate updated.',
-    data: { ...updated, ...qrAssets },
+    data: { ...updated, ...(d.birth_date !== undefined ? { birth_date: birthDate } : {}), ...qrAssets },
   });
 });
 
