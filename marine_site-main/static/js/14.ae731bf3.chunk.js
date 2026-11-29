@@ -749,7 +749,7 @@
               var img = new Image();
               img.onload = function () {
                 try {
-                  var maxDim = 320;
+                  var maxDim = 900;
                   var w = img.width || maxDim;
                   var h = img.height || maxDim;
                   if (w > maxDim || h > maxDim) {
@@ -766,8 +766,10 @@
                   canvas.height = h;
                   var ctx = canvas.getContext("2d");
                   if (ctx) {
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
                     ctx.drawImage(img, 0, 0, w, h);
-                    var compressed = canvas.toDataURL("image/jpeg", 0.82);
+                    var compressed = canvas.toDataURL("image/jpeg", 0.92);
                     savePhotoUrl(compressed || rawDataUrl);
                     return;
                   }

@@ -253,44 +253,13 @@
   }
 
   function drawParchmentPaper(ctx, W, H) {
-    // Crisp, bright Concord cream-buff certificate paper tone
-    var baseGrad = ctx.createRadialGradient(W * 0.48, H * 0.42, W * 0.14, W * 0.5, H * 0.5, H * 0.80);
-    baseGrad.addColorStop(0, "#f0e8cc");
-    baseGrad.addColorStop(0.6, "#ede4c5");
-    baseGrad.addColorStop(1, "#e8debb");
+    // Fresh, clean bright Concord cream certificate paper (like newly printed stationery)
+    var baseGrad = ctx.createLinearGradient(0, 0, W, H);
+    baseGrad.addColorStop(0, "#f6efd8");
+    baseGrad.addColorStop(0.55, "#f5eed6");
+    baseGrad.addColorStop(1, "#f2ead0");
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, W, H);
-
-    // Subtle ultra-fine Concord laid-paper micro-texture
-    var tile = document.createElement("canvas");
-    tile.width = 180;
-    tile.height = 180;
-    var tctx = tile.getContext("2d");
-    if (tctx) {
-      var seed = 41927;
-      var rand = function () {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
-      for (var i = 0; i < 320; i++) {
-        var bx = rand() * 180;
-        var by = rand() * 180;
-        var br = 8 + rand() * 26;
-        var warm = rand() > 0.48;
-        var rg = tctx.createRadialGradient(bx, by, 0.5, bx, by, br);
-        rg.addColorStop(0, warm ? "rgba(186, 166, 112, 0.015)" : "rgba(255, 252, 238, 0.018)");
-        rg.addColorStop(1, "rgba(235, 226, 196, 0)");
-        tctx.fillStyle = rg;
-        tctx.beginPath();
-        tctx.arc(bx, by, br, 0, Math.PI * 2);
-        tctx.fill();
-      }
-      var pat = ctx.createPattern(tile, "repeat");
-      if (pat) {
-        ctx.fillStyle = pat;
-        ctx.fillRect(0, 0, W, H);
-      }
-    }
   }
 
   function loadCanvasImage(src) {
@@ -331,12 +300,12 @@
     var SCALE = 1.5; // 2481 x 3509 px (true 300 DPI A4 print sharpness)
     var W = 1654;
     var H = 2339;
-    var MARGIN_X = 216;
+    var MARGIN_X = 192;
     var CONTENT_W = W - MARGIN_X * 2;
-    var INK = "#0a0a0a";
+    var INK = "#111111";
     var INK_DARK = "#000000";
     var BORDER = "#000000";
-    var FONT_STACK = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
+    var FONT_STACK = '"Helvetica Neue", "Segoe UI", Arial, Helvetica, sans-serif';
 
     var stcw = resolveCertStcwInfo(certData);
 
@@ -367,14 +336,14 @@
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
 
-      // Sharp Concord cream certificate paper
+      // Clean bright Concord cream certificate paper
       drawParchmentPaper(ctx, W, H);
 
-      var y = 114;
+      var y = 112;
 
       // 1. Official Coat of Arms of the Philippines SVG Crest
       if (crestImg) {
-        var crestW = 148;
+        var crestW = 152;
         var crestRatio = (crestImg.height && crestImg.width) ? (crestImg.height / crestImg.width) : 1.108;
         var crestH = Math.round(crestW * crestRatio);
         ctx.drawImage(crestImg, (W - crestW) / 2, y, crestW, crestH);
@@ -402,7 +371,7 @@
 
       // 3. Lead-in & Holder Name
       ctx.fillStyle = INK;
-      ctx.font = "500 24px " + FONT_STACK;
+      ctx.font = "400 24px " + FONT_STACK;
       ctx.fillText("The Government of the Republic of the Philippines,", W / 2, y);
       y += 30;
       ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, y);
@@ -418,7 +387,7 @@
       ctx.fillText(fullName, W / 2, y);
       var nameW = ctx.measureText(fullName).width;
       ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
       ctx.moveTo((W - nameW) / 2, y + 6);
       ctx.lineTo((W + nameW) / 2, y + 6);
@@ -432,7 +401,7 @@
 
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "500 23.5px " + FONT_STACK;
+      ctx.font = "400 23.5px " + FONT_STACK;
       var qualLines = wrapCanvasLines(ctx, [qualText], CONTENT_W);
       for (var q = 0; q < qualLines.length; q++) {
         ctx.fillText(qualLines[q], MARGIN_X, y);
@@ -455,7 +424,7 @@
       var t1BodyH = Math.max(255, maxT1Lines * 36 + 100);
 
       ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(MARGIN_X, y, CONTENT_W, t1HeadH + t1BodyH);
       ctx.beginPath();
       ctx.moveTo(MARGIN_X, y + t1HeadH);
@@ -468,7 +437,7 @@
 
       ctx.textAlign = "center";
       ctx.fillStyle = INK_DARK;
-      ctx.font = "500 22.5px " + FONT_STACK;
+      ctx.font = "400 22.5px " + FONT_STACK;
       ctx.fillText("FUNCTION", MARGIN_X + t1Col1 / 2, y + 36);
       ctx.fillText("LEVEL", MARGIN_X + t1Col1 + t1Col2 / 2, y + 36);
       ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + 36);
@@ -492,7 +461,7 @@
       // 6. Capacity Lead-in Paragraph
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "500 23.5px " + FONT_STACK;
+      ctx.font = "400 23.5px " + FONT_STACK;
       var capLeadLines = wrapCanvasLines(ctx, [
         "The lawful holder of this certificate may serve in the following capacity or capacities specified in the applicable safe manning requirements of the Administration:"
       ], CONTENT_W);
@@ -515,7 +484,7 @@
       var t2BodyH = Math.max(206, maxT2Lines * 36 + 88);
 
       ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(MARGIN_X, y, CONTENT_W, t2HeadH + t2BodyH);
       ctx.beginPath();
       ctx.moveTo(MARGIN_X, y + t2HeadH);
@@ -526,7 +495,7 @@
 
       ctx.textAlign = "center";
       ctx.fillStyle = INK_DARK;
-      ctx.font = "500 22.5px " + FONT_STACK;
+      ctx.font = "400 22.5px " + FONT_STACK;
       ctx.fillText("CAPACITY", MARGIN_X + t2Col1 / 2, y + 35);
       ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t2Col1 + t2Col2 / 2, y + 35);
 
@@ -560,11 +529,11 @@
       ctx.stroke();
 
       ctx.fillStyle = INK;
-      ctx.font = "500 20.5px " + FONT_STACK;
+      ctx.font = "400 20.5px " + FONT_STACK;
       ctx.fillText("Administrator", sigCenterX, sigY + 38);
       ctx.font = "700 21px " + FONT_STACK;
       ctx.fillText("MARITIME INDUSTRY AUTHORITY", sigCenterX, sigY + 66);
-      ctx.font = "500 18.5px " + FONT_STACK;
+      ctx.font = "400 18.5px " + FONT_STACK;
       ctx.fillText("Bonifacio Drive corner 20th Street,", sigCenterX, sigY + 91);
       ctx.fillText("Port Area, Manila, 1018 Philippines", sigCenterX, sigY + 114);
 
@@ -577,7 +546,7 @@
       // 9. Shipboard Original Copy Notice + Site Verify URL
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "500 22px " + FONT_STACK;
+      ctx.font = "400 22px " + FONT_STACK;
       var noticeLines = wrapCanvasLines(ctx, [
         "This certificate must be kept available in its original form on board the ship on which the lawful holder is serving as required under regulation 1/2, paragraph 11 of the convention."
       ], CONTENT_W);
@@ -588,7 +557,7 @@
       ctx.fillText("https://online-appointmentmarinagov.ph/verify-id-certificate", MARGIN_X, y + 4);
       y += 64;
 
-      // 10. Bottom Section: Vertical SN + Metadata Rows + QR Code + Officer Portrait
+      // 10. Bottom Section: Vertical SN + Metadata Rows + QR Code + Uncropped Crisp Officer Portrait
       var serialStr = String(certData.serialNumber || "").trim();
       var certNoStr = String(certData.certificateNo || serialStr || "--").trim();
       var issueStr = formatCertDisplayDate(certData.issueDate);
@@ -601,7 +570,7 @@
       // Rotated vertical SN on far left
       if (serialStr) {
         ctx.save();
-        ctx.translate(154, rowsTop + rowStep * 1.72);
+        ctx.translate(140, rowsTop + rowStep * 1.72);
         ctx.rotate(-Math.PI / 2);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -611,7 +580,7 @@
         ctx.restore();
       }
 
-      // 4 Underlined Metadata Lines
+      // 4 Underlined Metadata Lines (widened to prevent font shrinking)
       var metaRows = [
         { label: "Certificate No.", val: certNoStr },
         { label: "Date of Issue", val: issueStr },
@@ -619,16 +588,16 @@
         { label: "Date of Birth", val: dobStr }
       ];
       var labelX = MARGIN_X;
-      var colonX = MARGIN_X + 194;
+      var colonX = MARGIN_X + 196;
       var valX = MARGIN_X + 234;
-      var valLineEndX = MARGIN_X + 516;
+      var valLineEndX = MARGIN_X + 574;
 
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       for (var rIdx = 0; rIdx < metaRows.length; rIdx++) {
         var ry = rowsTop + rIdx * rowStep + 24;
         ctx.fillStyle = INK;
-        ctx.font = "500 22px " + FONT_STACK;
+        ctx.font = "400 22px " + FONT_STACK;
         ctx.fillText(metaRows[rIdx].label, labelX, ry);
         ctx.fillText(":", colonX, ry);
         ctx.fillStyle = INK_DARK;
@@ -640,16 +609,16 @@
         }
         ctx.fillText(valTxt, valX, ry);
         ctx.strokeStyle = INK_DARK;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.moveTo(valX, ry + 8);
         ctx.lineTo(valLineEndX, ry + 8);
         ctx.stroke();
       }
 
-      // Crisp QR Code blended cleanly onto sharp Concord paper
+      // Crisp QR Code blended cleanly onto bright Concord paper
       var qrSize = 204;
-      var qrX = MARGIN_X + 648;
+      var qrX = MARGIN_X + 706;
       var qrY = rowsTop + 2;
       if (qrImg) {
         ctx.save();
@@ -663,32 +632,36 @@
         ctx.strokeRect(qrX, qrY, qrSize, qrSize);
         ctx.textAlign = "center";
         ctx.fillStyle = "#475569";
-        ctx.font = "600 18px " + FONT_STACK;
+        ctx.font = "700 18px " + FONT_STACK;
         ctx.fillText("QR Code", qrX + qrSize / 2, qrY + qrSize / 2);
       }
 
-      // Officer Portrait (far right)
-      var photoW = 248;
-      var photoH = 266;
-      var photoX = MARGIN_X + CONTENT_W - photoW + 38;
-      var photoY = rowsTop - 14;
+      // Crisp Officer Portrait aligned cleanly inside right margin (zero cropping)
+      var photoW = 246;
+      var photoH = 264;
+      var photoX = MARGIN_X + CONTENT_W - photoW;
+      var photoY = rowsTop - 10;
       if (photoImg && photoImg.width && photoImg.height) {
-        var scale = Math.max(photoW / photoImg.width, photoH / photoImg.height);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(photoX, photoY, photoW, photoH);
+        var scale = Math.min((photoW - 4) / photoImg.width, (photoH - 4) / photoImg.height);
         var dw = photoImg.width * scale;
         var dh = photoImg.height * scale;
         var dx = photoX + (photoW - dw) / 2;
         var dy = photoY + (photoH - dh) / 2;
         ctx.save();
-        ctx.beginPath();
-        ctx.rect(photoX, photoY, photoW, photoH);
-        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(photoImg, dx, dy, dw, dh);
         ctx.restore();
+        ctx.strokeStyle = "#dfd7bc";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(photoX, photoY, photoW, photoH);
       } else {
-        ctx.fillStyle = "#f4efe0";
+        ctx.fillStyle = "#ffffff";
         ctx.fillRect(photoX, photoY, photoW, photoH);
-        ctx.strokeStyle = "#b8ae8e";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "#cfc5a6";
+        ctx.lineWidth = 1.4;
         ctx.strokeRect(photoX, photoY, photoW, photoH);
         ctx.fillStyle = "#94a3b8";
         ctx.beginPath();
@@ -700,15 +673,15 @@
       }
 
       // Signature of the holder line at bottom
-      var sigLineY = rowsTop + rowStep * 4 + 90;
+      var sigLineY = rowsTop + rowStep * 4 + 88;
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "500 19.5px " + FONT_STACK;
+      ctx.font = "400 19.5px " + FONT_STACK;
       var sigLabel = "Signature of the holder of the certificate:";
       ctx.fillText(sigLabel, MARGIN_X, sigLineY);
       var sigLabelW = ctx.measureText(sigLabel).width;
       ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.moveTo(MARGIN_X + sigLabelW + 10, sigLineY + 2);
       ctx.lineTo(MARGIN_X + sigLabelW + 306, sigLineY + 2);
@@ -1238,7 +1211,7 @@
         var img = new Image();
         img.onload = function () {
           try {
-            var maxDim = 320;
+            var maxDim = 1000;
             var w = img.width || maxDim;
             var h = img.height || maxDim;
             if (w > maxDim || h > maxDim) {
@@ -1250,8 +1223,10 @@
             canvas.height = h;
             var ctx = canvas.getContext("2d");
             if (ctx) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
               ctx.drawImage(img, 0, 0, w, h);
-              var compressed = canvas.toDataURL("image/jpeg", 0.82);
+              var compressed = canvas.toDataURL("image/jpeg", 0.94);
               self.setState({ userEditForm: Object.assign({}, self.state.userEditForm, { photo: compressed || raw }) });
               return;
             }
@@ -1275,7 +1250,7 @@
         var img = new Image();
         img.onload = function () {
           try {
-            var maxDim = 420;
+            var maxDim = 1000;
             var w = img.width || maxDim;
             var h = img.height || maxDim;
             if (w > maxDim || h > maxDim) {
@@ -1287,8 +1262,10 @@
             canvas.height = h;
             var ctx = canvas.getContext("2d");
             if (ctx) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
               ctx.drawImage(img, 0, 0, w, h);
-              var compressed = canvas.toDataURL("image/jpeg", 0.85);
+              var compressed = canvas.toDataURL("image/jpeg", 0.94);
               self.setState({ certForm: Object.assign({}, self.state.certForm, { photo: compressed || raw }) });
               return;
             }
@@ -1686,10 +1663,66 @@
       });
     };
 
+    this.handleUploadCertModalPhoto = function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file || !self.state.certImageModal) return;
+      var reader = new FileReader();
+      reader.onload = function (loadEv) {
+        var raw = loadEv.target.result;
+        var img = new Image();
+        var applyPhoto = function (photoUrl) {
+          if (!self.state.certImageModal) return;
+          var nextDob = String(self.state.certImageModal.dobDraft || "").trim() || self.state.certImageModal.birthDate || "--";
+          var nextFn = String(self.state.certImageModal.fnDraft || "").trim().replace(/\s*;\s*/g, "\n") || self.state.certImageModal.functionText;
+          var nextCap = String(self.state.certImageModal.capDraft || "").trim() || self.state.certImageModal.capacityText;
+          self.generateAndShowCertImage(Object.assign({}, self.state.certImageModal, {
+            photo: photoUrl,
+            birthDate: nextDob,
+            functionText: nextFn,
+            capacityText: nextCap
+          }));
+        };
+        img.onload = function () {
+          try {
+            var maxDim = 1000;
+            var w = img.width || maxDim;
+            var h = img.height || maxDim;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            if (ctx) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
+              ctx.drawImage(img, 0, 0, w, h);
+              applyPhoto(canvas.toDataURL("image/jpeg", 0.94) || raw);
+              return;
+            }
+          } catch (_) {}
+          applyPhoto(raw);
+        };
+        img.onerror = function () { applyPhoto(raw); };
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
+    };
+
     this.openCertImageFromVerifiedCert = function (c) {
       if (!c) return;
       var serial = String(c.serial_number || c.certificate_no || c.certificate_number || "").trim();
       var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
+      var certPhoto = c.photo || c.image_url || c.document_url || "";
+      if ((!certPhoto || certPhoto.indexOf("adamu.png") > -1) && self.state.users && self.state.users.length) {
+        var matchedUser = self.state.users.find(function (usr) {
+          return (c.user_id && usr.id === c.user_id) ||
+            (c.full_name && fullNameOf(usr).toUpperCase() === String(c.full_name).trim().toUpperCase());
+        });
+        if (matchedUser && matchedUser.photo) certPhoto = matchedUser.photo;
+      }
       var resolved = resolveCertStcwInfo({
         function_name: c.function_name,
         capacity: c.capacity,
@@ -1711,7 +1744,7 @@
         regulationNo: resolved.regulationNo,
         capacityText: resolved.capacityText,
         limitations: c.limitations || "None",
-        photo: c.photo || c.image_url || c.document_url || "",
+        photo: certPhoto,
         status: c.status || "VALID",
         qrUrl: c.qr_url || buildSiteQrUrl(serial),
         qrDataUrl: c.qr_data_url || (cachedQr && cachedQr.dataUrl) || ""
@@ -1723,6 +1756,16 @@
       var u = userObj || {};
       var serial = String(rec.serial_no || rec.serial_number || rec.certificate_no || "").trim();
       var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
+      var recPhoto = u.photo || rec.photo || "";
+      if (!recPhoto && serial && self.state.certs && self.state.certs.length) {
+        var matchedCert = self.state.certs.find(function (mc) {
+          return String(mc.serial_number || "").trim() === serial ||
+            String(mc.certificate_no || "").trim() === String(rec.certificate_no || "").trim();
+        });
+        if (matchedCert && (matchedCert.photo || matchedCert.image_url)) {
+          recPhoto = matchedCert.photo || matchedCert.image_url;
+        }
+      }
       var resolved = resolveCertStcwInfo({
         function_name: rec.function_name,
         capacity: rec.capacity,
@@ -1744,7 +1787,7 @@
         regulationNo: resolved.regulationNo,
         capacityText: resolved.capacityText,
         limitations: rec.limitation || rec.limitations || "None",
-        photo: u.photo || "",
+        photo: recPhoto,
         status: rec.status || rec.bucket_status || "VALID",
         qrUrl: rec.qr_code || buildSiteQrUrl(serial),
         qrDataUrl: qrDataUrl || (cachedQr && cachedQr.dataUrl) || ""
@@ -1770,7 +1813,7 @@
           return;
         }
         doc.open();
-        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#ece4c8;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body></body></html>');
+        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#f5eed6;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body></body></html>');
         doc.close();
         doc.title = String(titleText || "MARINA Certificate");
         var imgEl = doc.createElement("img");
@@ -3712,7 +3755,17 @@
                         self.setState({ certImageModal: Object.assign({}, st.certImageModal, { dobDraft: v }) });
                       }
                     }),
-                    React.createElement("button", { type: "submit", className: "adm-btn adm-btn-sm adm-btn-ghost" }, ICONS.refresh(13), React.createElement("span", null, "Apply"))
+                    React.createElement("button", { type: "submit", className: "adm-btn adm-btn-sm adm-btn-ghost" }, ICONS.refresh(13), React.createElement("span", null, "Apply")),
+                    React.createElement("label", { className: "adm-btn adm-btn-sm adm-btn-ghost", style: { cursor: "pointer", marginBottom: 0 } },
+                      ICONS.upload(13),
+                      React.createElement("span", null, "Passport"),
+                      React.createElement("input", {
+                        type: "file",
+                        accept: "image/*",
+                        style: { display: "none" },
+                        onChange: self.handleUploadCertModalPhoto
+                      })
+                    )
                   )
                 ),
                 React.createElement("div", { className: "adm-cert-stage" },
