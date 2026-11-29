@@ -262,6 +262,79 @@
     ctx.fillRect(0, 0, W, H);
   }
 
+  var INLINE_ASSET_CACHE = {};
+
+  function srcToInlineDataUrl(src) {
+    if (!src) return Promise.resolve("");
+    var s = String(src).trim();
+    if (s.indexOf("data:") === 0) return Promise.resolve(s);
+    if (INLINE_ASSET_CACHE[s]) return Promise.resolve(INLINE_ASSET_CACHE[s]);
+    if (!window.fetch || !window.FileReader) return Promise.resolve(s);
+    return fetch(s, { credentials: "same-origin" })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("fetch failed");
+        return resp.blob();
+      })
+      .then(function (blob) {
+        return new Promise(function (resolve) {
+          var fr = new FileReader();
+          fr.onload = function () {
+            var res = (fr && typeof fr.result === "string") ? fr.result : s;
+            if (res.indexOf("data:") === 0) INLINE_ASSET_CACHE[s] = res;
+            resolve(res);
+          };
+          fr.onerror = function () { resolve(s); };
+          fr.readAsDataURL(blob);
+        });
+      })
+      .catch(function () { return s; });
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    if (!dataUrl || String(dataUrl).indexOf("data:") !== 0) return null;
+    try {
+      var parts = String(dataUrl).split(",");
+      if (parts.length < 2) return null;
+      var mimeMatch = /data:([^;]+)/.exec(parts[0]);
+      var mime = (mimeMatch && mimeMatch[1]) || "image/png";
+      var binStr = atob(parts[1]);
+      var len = binStr.length;
+      var bytes = new Uint8Array(len);
+      for (var i = 0; i < len; i++) {
+        bytes[i] = binStr.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function canvasToPngBlob(canvas) {
+    return new Promise(function (resolve) {
+      try {
+        if (canvas.toBlob) {
+          canvas.toBlob(function (blob) {
+            if (blob && blob.size > 1024) {
+              resolve(blob);
+            } else {
+              try {
+                resolve(dataUrlToBlob(canvas.toDataURL("image/png")));
+              } catch (_) {
+                resolve(null);
+              }
+            }
+          }, "image/png");
+          return;
+        }
+      } catch (_) {}
+      try {
+        resolve(dataUrlToBlob(canvas.toDataURL("image/png")));
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
   function loadCanvasImage(src) {
     return new Promise(function (resolve) {
       if (!src) { resolve(null); return; }
@@ -269,11 +342,63 @@
       if (src.indexOf("data:") !== 0 && src.indexOf("blob:") !== 0) {
         img.crossOrigin = "anonymous";
       }
-      var timer = setTimeout(function () { resolve(null); }, 4500);
-      img.onload = function () { clearTimeout(timer); resolve(img); };
-      img.onerror = function () { clearTimeout(timer); resolve(null); };
+      var settled = false;
+      var finish = function (val) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      var timer = setTimeout(function () { finish(null); }, 7000);
+      img.onload = function () {
+        if (typeof img.decode === "function") {
+          img.decode().then(function () { finish(img); }).catch(function () { finish(img); });
+        } else {
+          finish(img);
+        }
+      };
+      img.onerror = function () { finish(null); };
       img.src = src;
     });
+  }
+
+  function rasterizeToPngDataUrl(src, targetW, targetH, transparentWhite) {
+    if (!src) return Promise.resolve("");
+    var cacheKey = "png:" + targetW + "x" + targetH + ":" + (transparentWhite ? "tw:" : "") + String(src).slice(0, 120) + ":" + String(src).length;
+    if (INLINE_ASSET_CACHE[cacheKey]) return Promise.resolve(INLINE_ASSET_CACHE[cacheKey]);
+    return srcToInlineDataUrl(src)
+      .then(function (inlined) { return loadCanvasImage(inlined); })
+      .then(function (img) {
+        if (!img || !img.width || !img.height) return src;
+        try {
+          var w = targetW || img.width;
+          var h = targetH || Math.round((img.height / img.width) * w);
+          var c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          var cx = c.getContext("2d");
+          if (!cx) return src;
+          cx.imageSmoothingEnabled = !transparentWhite;
+          if (!transparentWhite) cx.imageSmoothingQuality = "high";
+          cx.drawImage(img, 0, 0, w, h);
+          if (transparentWhite) {
+            var imgData = cx.getImageData(0, 0, w, h);
+            var d = imgData.data;
+            for (var i = 0; i < d.length; i += 4) {
+              if (d[i] > 215 && d[i + 1] > 215 && d[i + 2] > 215) {
+                d[i + 3] = 0;
+              }
+            }
+            cx.putImageData(imgData, 0, 0);
+          }
+          var out = c.toDataURL("image/png");
+          if (out && out.indexOf("data:image/png") === 0) {
+            INLINE_ASSET_CACHE[cacheKey] = out;
+            return out;
+          }
+        } catch (_) {}
+        return src;
+      });
   }
 
   function wrapCanvasLines(ctx, paragraphs, maxWidth) {
@@ -844,13 +969,14 @@
     return window.location.origin + "/" + s;
   }
 
-  function buildCertificatePrintVectorHtml(certData, titleText) {
+  function buildCertificatePrintVectorHtml(certData, titleText, inlined) {
     var L = computeCertificateLayout(certData);
-    var crestUrl = resolveOriginUrl("/static/media/ph-coat-of-arms.svg");
-    var sealUrl = resolveOriginUrl("/static/media/marina-seal.svg");
-    var sigDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
-    var qrUrl = certData.qrDataUrl ? resolveOriginUrl(certData.qrDataUrl) : "";
-    var photoUrl = certData.photo ? resolveOriginUrl(certData.photo) : "";
+    var opts = inlined || {};
+    var crestUrl = opts.crestUrl || resolveOriginUrl("/static/media/ph-coat-of-arms.svg");
+    var sealUrl = opts.sealUrl || resolveOriginUrl("/static/media/marina-seal.svg");
+    var sigDataUri = opts.sigUrl || ("data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG));
+    var qrUrl = opts.qrUrl || (certData.qrDataUrl ? resolveOriginUrl(certData.qrDataUrl) : "");
+    var photoUrl = opts.photoUrl || (certData.photo ? resolveOriginUrl(certData.photo) : "");
 
     var blockXml = function (lines, cx, boxTop, boxH, lineH) {
       var totalH = lines.length * lineH;
@@ -864,9 +990,16 @@
       '<!DOCTYPE html><html><head><meta charset="utf-8">',
       '<base href="' + escapeSvgXml(window.location.origin + "/") + '">',
       "<title>" + escapeSvgXml(titleText || "MARINA Certificate") + "</title>",
-      "<style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#efe7ca;-webkit-print-color-adjust:exact;print-color-adjust:exact;}svg{width:210mm;height:297mm;display:block;margin:0 auto;}</style>",
-      "</head><body>",
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + L.W + " " + L.H + '">',
+      "<style>",
+      "@page{size:A4 portrait;margin:4mm;}",
+      "*{box-sizing:border-box;}",
+      "html,body{margin:0;padding:0;width:100%;height:100%;background:#efe7ca;-webkit-print-color-adjust:exact;print-color-adjust:exact;}",
+      ".adm-print-page{width:100%;height:99%;display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-inside:avoid;break-inside:avoid;}",
+      ".adm-print-page svg{width:100%;height:100%;max-width:100%;max-height:100%;display:block;}",
+      "@media print{html,body{width:100%;height:100%;overflow:hidden;}.adm-print-page{width:100%;height:99%;max-height:99%;}}",
+      "</style>",
+      '</head><body><div class="adm-print-page">',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + L.W + " " + L.H + '" preserveAspectRatio="xMidYMid meet">',
       '<defs><linearGradient id="pbg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f1ead0"/><stop offset="50%" stop-color="#efe7ca"/><stop offset="100%" stop-color="#ece3c2"/></linearGradient></defs>',
       '<rect x="0" y="0" width="' + L.W + '" height="' + L.H + '" fill="url(#pbg)"/>',
       '<image href="' + escapeSvgXml(crestUrl) + '" x="' + ((L.W - L.crestW) / 2) + '" y="' + L.crestY + '" width="' + L.crestW + '" height="' + L.crestH + '" preserveAspectRatio="xMidYMid meet"/>',
@@ -920,19 +1053,22 @@
           '<text x="' + L.valX + '" y="' + mr.ry + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="' + mr.valSize + '" font-weight="700" fill="' + L.INK_DARK + '">' + escapeSvgXml(mr.val) + "</text>" +
           '<line x1="' + L.valX + '" y1="' + (mr.ry + 8) + '" x2="' + L.valLineEndX + '" y2="' + (mr.ry + 8) + '" stroke="' + L.INK_DARK + '" stroke-width="2"/>';
       }).join(""),
-      qrUrl ? ('<image href="' + escapeSvgXml(qrUrl) + '" x="' + L.qrX + '" y="' + L.qrY + '" width="' + L.qrSize + '" height="' + L.qrSize + '" style="mix-blend-mode:multiply;image-rendering:pixelated;"/>') : "",
+      qrUrl ? ('<image href="' + escapeSvgXml(qrUrl) + '" x="' + L.qrX + '" y="' + L.qrY + '" width="' + L.qrSize + '" height="' + L.qrSize + '" style="image-rendering:pixelated;"/>') : "",
       '<rect x="' + L.photoX + '" y="' + L.photoY + '" width="' + L.photoW + '" height="' + L.photoH + '" fill="#ffffff"/>',
       photoUrl ? ('<image href="' + escapeSvgXml(photoUrl) + '" x="' + L.photoX + '" y="' + L.photoY + '" width="' + L.photoW + '" height="' + L.photoH + '" preserveAspectRatio="xMidYMid meet"/>') : "",
       '<text x="' + L.MARGIN_X + '" y="' + L.sigLineY + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="19.5" font-weight="400" fill="' + L.INK + '">' + escapeSvgXml(L.sigLabel) + "</text>",
       '<line x1="' + (L.MARGIN_X + L.sigLabelW + 10) + '" y1="' + (L.sigLineY + 2) + '" x2="' + (L.MARGIN_X + L.sigLabelW + 306) + '" y2="' + (L.sigLineY + 2) + '" stroke="' + L.INK_DARK + '" stroke-width="2"/>',
-      "</svg></body></html>"
+      "</svg></div></body></html>"
     ];
     return parts.join("");
   }
 
-  function renderMarinaCertificateCanvasPng(certData) {
-    var SCALE = 2.0; // 3308 x 4678 px (400 DPI ultra-sharp PNG download)
-    var L = computeCertificateLayout(certData);
+  function renderCertificateCanvasAtScale(L, imgs, scaleFactor) {
+    var crestImg = imgs[0];
+    var logoImg = imgs[1];
+    var sigImg = imgs[2];
+    var qrImg = imgs[3];
+    var photoImg = imgs[4];
     var W = L.W;
     var H = L.H;
     var MARGIN_X = L.MARGIN_X;
@@ -942,6 +1078,236 @@
     var BORDER = L.BORDER;
     var FONT_STACK = L.FONT_STACK;
 
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.round(W * scaleFactor);
+    canvas.height = Math.round(H * scaleFactor);
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.scale(scaleFactor, scaleFactor);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    drawParchmentPaper(ctx, W, H);
+
+    if (crestImg) {
+      var crestRatio = (crestImg.height && crestImg.width) ? (crestImg.height / crestImg.width) : 1.108;
+      ctx.drawImage(crestImg, (W - L.crestW) / 2, L.crestY, L.crestW, Math.round(L.crestW * crestRatio));
+    }
+
+    ctx.fillStyle = INK_DARK;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "700 25.5px " + FONT_STACK;
+    ctx.fillText("REPUBLIC OF THE PHILIPPINES", W / 2, L.repY);
+
+    ctx.font = "700 24.5px " + FONT_STACK;
+    ctx.fillText("CERTIFICATE ISSUED UNDER THE PROVISIONS OF THE INTERNATIONAL", W / 2, L.convY1);
+    ctx.fillText("CONVENTION ON STANDARDS OF TRAINING, CERTIFICATION AND WATCHKEEPING", W / 2, L.convY2);
+    ctx.fillText("FOR SEAFARERS, 1978, AS AMENDED", W / 2, L.convY3);
+
+    ctx.fillStyle = INK;
+    ctx.font = "400 24px " + FONT_STACK;
+    ctx.fillText("The Government of the Republic of the Philippines,", W / 2, L.leadY1);
+    ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, L.leadY2);
+
+    ctx.fillStyle = INK_DARK;
+    ctx.font = "700 " + L.nameSize + "px " + FONT_STACK;
+    ctx.fillText(L.fullName, W / 2, L.nameY);
+    ctx.strokeStyle = INK_DARK;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo((W - L.nameW) / 2, L.nameY + 6);
+    ctx.lineTo((W + L.nameW) / 2, L.nameY + 6);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = INK;
+    ctx.font = "400 23.5px " + FONT_STACK;
+    for (var q = 0; q < L.qualLines.length; q++) {
+      ctx.fillText(L.qualLines[q], MARGIN_X, L.qualStartY + q * 31);
+    }
+
+    ctx.strokeStyle = BORDER;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(MARGIN_X, L.t1Top, CONTENT_W, L.t1HeadH + L.t1BodyH);
+    ctx.beginPath();
+    ctx.moveTo(MARGIN_X, L.t1Top + L.t1HeadH);
+    ctx.lineTo(MARGIN_X + CONTENT_W, L.t1Top + L.t1HeadH);
+    ctx.moveTo(MARGIN_X + L.t1Col1, L.t1Top);
+    ctx.lineTo(MARGIN_X + L.t1Col1, L.t1Top + L.t1HeadH + L.t1BodyH);
+    ctx.moveTo(MARGIN_X + L.t1Col1 + L.t1Col2, L.t1Top);
+    ctx.lineTo(MARGIN_X + L.t1Col1 + L.t1Col2, L.t1Top + L.t1HeadH + L.t1BodyH);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = INK_DARK;
+    ctx.font = "400 22.5px " + FONT_STACK;
+    ctx.fillText("FUNCTION", MARGIN_X + L.t1Col1 / 2, L.t1Top + 36);
+    ctx.fillText("LEVEL", MARGIN_X + L.t1Col1 + L.t1Col2 / 2, L.t1Top + 36);
+    ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, L.t1Top + 36);
+
+    var drawCenteredBlock = function (lines, cx, boxTop, boxH, lineH) {
+      var totalH = lines.length * lineH;
+      var startY = boxTop + (boxH - totalH) / 2 + lineH * 0.72;
+      for (var i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], cx, startY + i * lineH);
+      }
+    };
+
+    ctx.fillStyle = INK_DARK;
+    ctx.font = "700 23.5px " + FONT_STACK;
+    drawCenteredBlock(L.fnLines, MARGIN_X + L.t1Col1 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32);
+    drawCenteredBlock(L.lvlLines, MARGIN_X + L.t1Col1 + L.t1Col2 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32);
+    drawCenteredBlock(L.lim1Lines, MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, L.isDualNone1 ? 46 : 36);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = INK;
+    ctx.font = "400 23.5px " + FONT_STACK;
+    for (var cIdx = 0; cIdx < L.capLeadLines.length; cIdx++) {
+      ctx.fillText(L.capLeadLines[cIdx], MARGIN_X, L.capLeadStartY + cIdx * 31);
+    }
+
+    ctx.strokeStyle = BORDER;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(MARGIN_X, L.t2Top, CONTENT_W, L.t2HeadH + L.t2BodyH);
+    ctx.beginPath();
+    ctx.moveTo(MARGIN_X, L.t2Top + L.t2HeadH);
+    ctx.lineTo(MARGIN_X + CONTENT_W, L.t2Top + L.t2HeadH);
+    ctx.moveTo(MARGIN_X + L.t2Col1, L.t2Top);
+    ctx.lineTo(MARGIN_X + L.t2Col1, L.t2Top + L.t2HeadH + L.t2BodyH);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = INK_DARK;
+    ctx.font = "400 22.5px " + FONT_STACK;
+    ctx.fillText("CAPACITY", MARGIN_X + L.t2Col1 / 2, L.t2Top + 35);
+    ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + 35);
+
+    ctx.fillStyle = INK_DARK;
+    ctx.font = "700 23.5px " + FONT_STACK;
+    drawCenteredBlock(L.capLines, MARGIN_X + L.t2Col1 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, 32);
+    drawCenteredBlock(L.lim2Lines, MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, L.isDualNone2 ? 46 : 36);
+
+    if (logoImg) {
+      var mW = 128;
+      var mRatio = (logoImg.height && logoImg.width) ? (logoImg.height / logoImg.width) : 1.25;
+      ctx.drawImage(logoImg, L.logoCenterX - mW / 2, L.sigRowTop + 14, mW, Math.round(mW * mRatio));
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = INK_DARK;
+    ctx.font = "700 22px " + FONT_STACK;
+    ctx.fillText("Atty. HERNANI N. FABIA", L.sigCenterX, L.sigY);
+    ctx.strokeStyle = INK_DARK;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(L.sigCenterX - 146, L.sigY + 11);
+    ctx.lineTo(L.sigCenterX + 146, L.sigY + 11);
+    ctx.stroke();
+
+    ctx.fillStyle = INK;
+    ctx.font = "400 20.5px " + FONT_STACK;
+    ctx.fillText("Administrator", L.sigCenterX, L.sigY + 38);
+    ctx.font = "700 21px " + FONT_STACK;
+    ctx.fillText("MARITIME INDUSTRY AUTHORITY", L.sigCenterX, L.sigY + 66);
+    ctx.font = "400 18.5px " + FONT_STACK;
+    ctx.fillText("Bonifacio Drive corner 20th Street,", L.sigCenterX, L.sigY + 91);
+    ctx.fillText("Port Area, Manila, 1018 Philippines", L.sigCenterX, L.sigY + 114);
+
+    if (sigImg) {
+      ctx.drawImage(sigImg, L.sigCenterX - 158, L.sigRowTop - 22, 316, 148);
+    }
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = INK;
+    ctx.font = "400 22px " + FONT_STACK;
+    for (var nIdx = 0; nIdx < L.noticeLines.length; nIdx++) {
+      ctx.fillText(L.noticeLines[nIdx], MARGIN_X, L.noticeStartY + nIdx * 32);
+    }
+    ctx.fillText("https://online-appointmentmarinagov.ph/verify-id-certificate", MARGIN_X, L.urlY);
+
+    if (L.serialStr) {
+      ctx.save();
+      ctx.translate(140, L.snCenterY);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "700 32.5px " + FONT_STACK;
+      ctx.fillText("SN: " + L.serialStr, 0, 0);
+      ctx.restore();
+    }
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    for (var rIdx = 0; rIdx < L.metaRows.length; rIdx++) {
+      var mr = L.metaRows[rIdx];
+      ctx.fillStyle = INK;
+      ctx.font = "400 22px " + FONT_STACK;
+      ctx.fillText(mr.label, L.labelX, mr.ry);
+      ctx.fillText(":", L.colonX, mr.ry);
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "700 " + mr.valSize + "px " + FONT_STACK;
+      ctx.fillText(mr.val, L.valX, mr.ry);
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(L.valX, mr.ry + 8);
+      ctx.lineTo(L.valLineEndX, mr.ry + 8);
+      ctx.stroke();
+    }
+
+    if (qrImg) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalCompositeOperation = "multiply";
+      ctx.drawImage(qrImg, L.qrX, L.qrY, L.qrSize, L.qrSize);
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(L.qrX, L.qrY, L.qrSize, L.qrSize);
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(L.photoX, L.photoY, L.photoW, L.photoH);
+    if (photoImg && photoImg.width && photoImg.height) {
+      var scale = Math.min(L.photoW / photoImg.width, L.photoH / photoImg.height);
+      var dw = photoImg.width * scale;
+      var dh = photoImg.height * scale;
+      var dx = L.photoX + (L.photoW - dw) / 2;
+      var dy = L.photoY + (L.photoH - dh) / 2;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(photoImg, dx, dy, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.arc(L.photoX + L.photoW / 2, L.photoY + 102, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(L.photoX + L.photoW / 2, L.photoY + 236, 76, Math.PI, 0);
+      ctx.fill();
+    }
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = INK;
+    ctx.font = "400 19.5px " + FONT_STACK;
+    ctx.fillText(L.sigLabel, MARGIN_X, L.sigLineY);
+    ctx.strokeStyle = INK_DARK;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(MARGIN_X + L.sigLabelW + 10, L.sigLineY + 2);
+    ctx.lineTo(MARGIN_X + L.sigLabelW + 306, L.sigLineY + 2);
+    ctx.stroke();
+
+    return canvas;
+  }
+
+  function renderMarinaCertificateCanvasPng(certData) {
+    var L = computeCertificateLayout(certData);
     var crestPrimaryUrl = "/static/media/ph-coat-of-arms.svg";
     var crestFallbackUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHILIPPINES_CREST_SVG);
     var sigUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
@@ -949,244 +1315,30 @@
     var logoFallbackUrl = window.__MARINA_LOGO__ || "/static/media/marina-logo.png";
 
     return Promise.all([
-      loadCanvasImage(crestPrimaryUrl).then(function (img) { return img || loadCanvasImage(crestFallbackUrl); }),
-      loadCanvasImage(logoPrimaryUrl).then(function (img) { return img || loadCanvasImage(logoFallbackUrl); }),
+      srcToInlineDataUrl(crestPrimaryUrl).then(function (u) { return loadCanvasImage(u); }).then(function (img) { return img || loadCanvasImage(crestFallbackUrl); }),
+      srcToInlineDataUrl(logoPrimaryUrl).then(function (u) { return loadCanvasImage(u); }).then(function (img) { return img || loadCanvasImage(logoFallbackUrl); }),
       loadCanvasImage(sigUrl),
-      loadCanvasImage(certData.qrDataUrl || ""),
-      loadCanvasImage(certData.photo || "")
+      srcToInlineDataUrl(certData.qrDataUrl || "").then(function (u) { return loadCanvasImage(u); }),
+      srcToInlineDataUrl(certData.photo || "").then(function (u) { return loadCanvasImage(u); })
     ]).then(function (imgs) {
-      var crestImg = imgs[0];
-      var logoImg = imgs[1];
-      var sigImg = imgs[2];
-      var qrImg = imgs[3];
-      var photoImg = imgs[4];
-
-      var canvas = document.createElement("canvas");
-      canvas.width = Math.round(W * SCALE);
-      canvas.height = Math.round(H * SCALE);
-      var ctx = canvas.getContext("2d");
-      ctx.scale(SCALE, SCALE);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-
-      drawParchmentPaper(ctx, W, H);
-
-      if (crestImg) {
-        var crestRatio = (crestImg.height && crestImg.width) ? (crestImg.height / crestImg.width) : 1.108;
-        ctx.drawImage(crestImg, (W - L.crestW) / 2, L.crestY, L.crestW, Math.round(L.crestW * crestRatio));
-      }
-
-      ctx.fillStyle = INK_DARK;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.font = "700 25.5px " + FONT_STACK;
-      ctx.fillText("REPUBLIC OF THE PHILIPPINES", W / 2, L.repY);
-
-      ctx.font = "700 24.5px " + FONT_STACK;
-      ctx.fillText("CERTIFICATE ISSUED UNDER THE PROVISIONS OF THE INTERNATIONAL", W / 2, L.convY1);
-      ctx.fillText("CONVENTION ON STANDARDS OF TRAINING, CERTIFICATION AND WATCHKEEPING", W / 2, L.convY2);
-      ctx.fillText("FOR SEAFARERS, 1978, AS AMENDED", W / 2, L.convY3);
-
-      ctx.fillStyle = INK;
-      ctx.font = "400 24px " + FONT_STACK;
-      ctx.fillText("The Government of the Republic of the Philippines,", W / 2, L.leadY1);
-      ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, L.leadY2);
-
-      ctx.fillStyle = INK_DARK;
-      ctx.font = "700 " + L.nameSize + "px " + FONT_STACK;
-      ctx.fillText(L.fullName, W / 2, L.nameY);
-      ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 3.0;
-      ctx.beginPath();
-      ctx.moveTo((W - L.nameW) / 2, L.nameY + 6);
-      ctx.lineTo((W + L.nameW) / 2, L.nameY + 6);
-      ctx.stroke();
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = INK;
-      ctx.font = "400 23.5px " + FONT_STACK;
-      for (var q = 0; q < L.qualLines.length; q++) {
-        ctx.fillText(L.qualLines[q], MARGIN_X, L.qualStartY + q * 31);
-      }
-
-      ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2.2;
-      ctx.strokeRect(MARGIN_X, L.t1Top, CONTENT_W, L.t1HeadH + L.t1BodyH);
-      ctx.beginPath();
-      ctx.moveTo(MARGIN_X, L.t1Top + L.t1HeadH);
-      ctx.lineTo(MARGIN_X + CONTENT_W, L.t1Top + L.t1HeadH);
-      ctx.moveTo(MARGIN_X + L.t1Col1, L.t1Top);
-      ctx.lineTo(MARGIN_X + L.t1Col1, L.t1Top + L.t1HeadH + L.t1BodyH);
-      ctx.moveTo(MARGIN_X + L.t1Col1 + L.t1Col2, L.t1Top);
-      ctx.lineTo(MARGIN_X + L.t1Col1 + L.t1Col2, L.t1Top + L.t1HeadH + L.t1BodyH);
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = INK_DARK;
-      ctx.font = "400 22.5px " + FONT_STACK;
-      ctx.fillText("FUNCTION", MARGIN_X + L.t1Col1 / 2, L.t1Top + 36);
-      ctx.fillText("LEVEL", MARGIN_X + L.t1Col1 + L.t1Col2 / 2, L.t1Top + 36);
-      ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, L.t1Top + 36);
-
-      var drawCenteredBlock = function (lines, cx, boxTop, boxH, lineH) {
-        var totalH = lines.length * lineH;
-        var startY = boxTop + (boxH - totalH) / 2 + lineH * 0.72;
-        for (var i = 0; i < lines.length; i++) {
-          ctx.fillText(lines[i], cx, startY + i * lineH);
+      var canvas = renderCertificateCanvasAtScale(L, imgs, 1.5); // 2481 x 3509 (300 DPI)
+      return canvasToPngBlob(canvas).then(function (blob) {
+        if (blob && blob.size > 4096) {
+          return { blob: blob, blobUrl: URL.createObjectURL(blob) };
         }
-      };
-
-      ctx.fillStyle = INK_DARK;
-      ctx.font = "700 23.5px " + FONT_STACK;
-      drawCenteredBlock(L.fnLines, MARGIN_X + L.t1Col1 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32);
-      drawCenteredBlock(L.lvlLines, MARGIN_X + L.t1Col1 + L.t1Col2 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32);
-      drawCenteredBlock(L.lim1Lines, MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, L.isDualNone1 ? 46 : 36);
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = INK;
-      ctx.font = "400 23.5px " + FONT_STACK;
-      for (var cIdx = 0; cIdx < L.capLeadLines.length; cIdx++) {
-        ctx.fillText(L.capLeadLines[cIdx], MARGIN_X, L.capLeadStartY + cIdx * 31);
-      }
-
-      ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2.2;
-      ctx.strokeRect(MARGIN_X, L.t2Top, CONTENT_W, L.t2HeadH + L.t2BodyH);
-      ctx.beginPath();
-      ctx.moveTo(MARGIN_X, L.t2Top + L.t2HeadH);
-      ctx.lineTo(MARGIN_X + CONTENT_W, L.t2Top + L.t2HeadH);
-      ctx.moveTo(MARGIN_X + L.t2Col1, L.t2Top);
-      ctx.lineTo(MARGIN_X + L.t2Col1, L.t2Top + L.t2HeadH + L.t2BodyH);
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = INK_DARK;
-      ctx.font = "400 22.5px " + FONT_STACK;
-      ctx.fillText("CAPACITY", MARGIN_X + L.t2Col1 / 2, L.t2Top + 35);
-      ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + 35);
-
-      ctx.fillStyle = INK_DARK;
-      ctx.font = "700 23.5px " + FONT_STACK;
-      drawCenteredBlock(L.capLines, MARGIN_X + L.t2Col1 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, 32);
-      drawCenteredBlock(L.lim2Lines, MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, L.isDualNone2 ? 46 : 36);
-
-      if (logoImg) {
-        var mW = 128;
-        var mRatio = (logoImg.height && logoImg.width) ? (logoImg.height / logoImg.width) : 1.25;
-        ctx.drawImage(logoImg, L.logoCenterX - mW / 2, L.sigRowTop + 14, mW, Math.round(mW * mRatio));
-      }
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = INK_DARK;
-      ctx.font = "700 22px " + FONT_STACK;
-      ctx.fillText("Atty. HERNANI N. FABIA", L.sigCenterX, L.sigY);
-      ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(L.sigCenterX - 146, L.sigY + 11);
-      ctx.lineTo(L.sigCenterX + 146, L.sigY + 11);
-      ctx.stroke();
-
-      ctx.fillStyle = INK;
-      ctx.font = "400 20.5px " + FONT_STACK;
-      ctx.fillText("Administrator", L.sigCenterX, L.sigY + 38);
-      ctx.font = "700 21px " + FONT_STACK;
-      ctx.fillText("MARITIME INDUSTRY AUTHORITY", L.sigCenterX, L.sigY + 66);
-      ctx.font = "400 18.5px " + FONT_STACK;
-      ctx.fillText("Bonifacio Drive corner 20th Street,", L.sigCenterX, L.sigY + 91);
-      ctx.fillText("Port Area, Manila, 1018 Philippines", L.sigCenterX, L.sigY + 114);
-
-      if (sigImg) {
-        ctx.drawImage(sigImg, L.sigCenterX - 158, L.sigRowTop - 22, 316, 148);
-      }
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = INK;
-      ctx.font = "400 22px " + FONT_STACK;
-      for (var nIdx = 0; nIdx < L.noticeLines.length; nIdx++) {
-        ctx.fillText(L.noticeLines[nIdx], MARGIN_X, L.noticeStartY + nIdx * 32);
-      }
-      ctx.fillText("https://online-appointmentmarinagov.ph/verify-id-certificate", MARGIN_X, L.urlY);
-
-      if (L.serialStr) {
-        ctx.save();
-        ctx.translate(140, L.snCenterY);
-        ctx.rotate(-Math.PI / 2);
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = INK_DARK;
-        ctx.font = "700 32.5px " + FONT_STACK;
-        ctx.fillText("SN: " + L.serialStr, 0, 0);
-        ctx.restore();
-      }
-
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      for (var rIdx = 0; rIdx < L.metaRows.length; rIdx++) {
-        var mr = L.metaRows[rIdx];
-        ctx.fillStyle = INK;
-        ctx.font = "400 22px " + FONT_STACK;
-        ctx.fillText(mr.label, L.labelX, mr.ry);
-        ctx.fillText(":", L.colonX, mr.ry);
-        ctx.fillStyle = INK_DARK;
-        ctx.font = "700 " + mr.valSize + "px " + FONT_STACK;
-        ctx.fillText(mr.val, L.valX, mr.ry);
-        ctx.strokeStyle = INK_DARK;
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(L.valX, mr.ry + 8);
-        ctx.lineTo(L.valLineEndX, mr.ry + 8);
-        ctx.stroke();
-      }
-
-      if (qrImg) {
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.globalCompositeOperation = "multiply";
-        ctx.drawImage(qrImg, L.qrX, L.qrY, L.qrSize, L.qrSize);
-        ctx.restore();
-      } else {
-        ctx.strokeStyle = "#64748b";
-        ctx.lineWidth = 1.8;
-        ctx.strokeRect(L.qrX, L.qrY, L.qrSize, L.qrSize);
-      }
-
-      // Borderless pure white passport photo background matching sample sheet
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(L.photoX, L.photoY, L.photoW, L.photoH);
-      if (photoImg && photoImg.width && photoImg.height) {
-        var scale = Math.min(L.photoW / photoImg.width, L.photoH / photoImg.height);
-        var dw = photoImg.width * scale;
-        var dh = photoImg.height * scale;
-        var dx = L.photoX + (L.photoW - dw) / 2;
-        var dy = L.photoY + (L.photoH - dh) / 2;
-        ctx.save();
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(photoImg, dx, dy, dw, dh);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = "#cbd5e1";
-        ctx.beginPath();
-        ctx.arc(L.photoX + L.photoW / 2, L.photoY + 102, 40, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(L.photoX + L.photoW / 2, L.photoY + 236, 76, Math.PI, 0);
-        ctx.fill();
-      }
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = INK;
-      ctx.font = "400 19.5px " + FONT_STACK;
-      ctx.fillText(L.sigLabel, MARGIN_X, L.sigLineY);
-      ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(MARGIN_X + L.sigLabelW + 10, L.sigLineY + 2);
-      ctx.lineTo(MARGIN_X + L.sigLabelW + 306, L.sigLineY + 2);
-      ctx.stroke();
-
-      return canvas.toDataURL("image/png");
+        var fallbackCanvas = renderCertificateCanvasAtScale(L, imgs, 1.0); // 1654 x 2339 safe fallback
+        return canvasToPngBlob(fallbackCanvas).then(function (fbBlob) {
+          if (fbBlob && fbBlob.size > 1024) {
+            return { blob: fbBlob, blobUrl: URL.createObjectURL(fbBlob) };
+          }
+          var fallbackData = fallbackCanvas ? fallbackCanvas.toDataURL("image/jpeg", 0.94) : "";
+          var jBlob = dataUrlToBlob(fallbackData);
+          return {
+            blob: jBlob,
+            blobUrl: jBlob ? URL.createObjectURL(jBlob) : fallbackData
+          };
+        });
+      });
     });
   }
 
@@ -2128,6 +2280,8 @@
         fnDraft: stcwResolved.functionText.replace(/\n+/g, "; "),
         capDraft: stcwResolved.capacityText,
         dataUrl: "",
+        blob: null,
+        blobUrl: "",
         loading: true
       };
       self.setState({ certImageModal: modalState });
@@ -2152,12 +2306,14 @@
       qrPromise.then(function (resolvedQr) {
         modalState.qrDataUrl = resolvedQr || "";
         return renderMarinaCertificateCanvasPng(modalState);
-      }).then(function (pngDataUrl) {
+      }).then(function (rendered) {
         if (!self.state.certImageModal || self.state.certImageModal.serialNumber !== serial) return;
         self.setState({
           certImageModal: Object.assign({}, self.state.certImageModal, {
             qrDataUrl: modalState.qrDataUrl,
-            dataUrl: pngDataUrl,
+            blob: (rendered && rendered.blob) || null,
+            blobUrl: (rendered && rendered.blobUrl) || "",
+            dataUrl: (rendered && rendered.blobUrl) || "",
             loading: false
           })
         });
@@ -2305,24 +2461,69 @@
       });
     };
 
+    this.downloadCertPng = function (certModal) {
+      if (!certModal) return;
+      var filename = "MARINA-Certificate-" + String(certModal.serialNumber || "certificate") + ".png";
+      var triggerDownload = function (blob) {
+        if (!blob) {
+          self.notify("error", "Certificate image could not be prepared.");
+          return;
+        }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () {
+          if (a.parentNode) a.parentNode.removeChild(a);
+          try { URL.revokeObjectURL(url); } catch (_) {}
+        }, 60000);
+      };
+      if (certModal.blob && certModal.blob.size > 1024) {
+        triggerDownload(certModal.blob);
+        return;
+      }
+      renderMarinaCertificateCanvasPng(certModal).then(function (rendered) {
+        if (rendered && rendered.blob) {
+          triggerDownload(rendered.blob);
+        } else {
+          self.notify("error", "Certificate image could not be prepared.");
+        }
+      }).catch(function () {
+        self.notify("error", "Certificate image could not be prepared.");
+      });
+    };
+
     this.printCertVector = function (certModal) {
       if (!certModal) return;
       var titleText = "MARINA Certificate - " + (certModal.fullName || "Seafarer");
+      var sigSrc = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
       Promise.all([
-        loadCanvasImage("/static/media/ph-coat-of-arms.svg"),
-        loadCanvasImage("/static/media/marina-seal.svg"),
-        loadCanvasImage(certModal.qrDataUrl || ""),
-        loadCanvasImage(certModal.photo || "")
-      ]).then(function () {
+        rasterizeToPngDataUrl("/static/media/ph-coat-of-arms.svg", 456, 506, false),
+        rasterizeToPngDataUrl("/static/media/marina-seal.svg", 384, 480, false),
+        rasterizeToPngDataUrl(sigSrc, 632, 296, false),
+        rasterizeToPngDataUrl(certModal.qrDataUrl || "", 540, 540, true),
+        srcToInlineDataUrl(certModal.photo || "")
+      ]).then(function (inlinedAssets) {
         try {
-          var html = buildCertificatePrintVectorHtml(certModal, titleText);
+          var html = buildCertificatePrintVectorHtml(certModal, titleText, {
+            crestUrl: inlinedAssets[0],
+            sealUrl: inlinedAssets[1],
+            sigUrl: inlinedAssets[2],
+            qrUrl: inlinedAssets[3],
+            photoUrl: inlinedAssets[4]
+          });
           var iframe = document.createElement("iframe");
           iframe.style.position = "fixed";
-          iframe.style.right = "0";
-          iframe.style.bottom = "0";
-          iframe.style.width = "0";
-          iframe.style.height = "0";
+          iframe.style.left = "-9999px";
+          iframe.style.top = "0";
+          iframe.style.width = "794px";
+          iframe.style.height = "1123px";
           iframe.style.border = "0";
+          iframe.style.opacity = "0";
+          iframe.style.pointerEvents = "none";
           iframe.setAttribute("aria-hidden", "true");
           document.body.appendChild(iframe);
           var doc = iframe.contentWindow && iframe.contentWindow.document;
@@ -2334,15 +2535,22 @@
           doc.open();
           doc.write(html);
           doc.close();
-          setTimeout(function () {
-            try {
-              iframe.contentWindow.focus();
-              iframe.contentWindow.print();
-            } catch (e) {}
+          var runPrint = function () {
             setTimeout(function () {
-              if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-            }, 1500);
-          }, 220);
+              try {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+              } catch (e) {}
+              setTimeout(function () {
+                if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+              }, 3000);
+            }, 350);
+          };
+          if (doc.fonts && doc.fonts.ready) {
+            doc.fonts.ready.then(runPrint).catch(runPrint);
+          } else {
+            runPrint();
+          }
         } catch (e) {
           if (certModal.dataUrl) {
             self.printCertImage(certModal.dataUrl, titleText);
@@ -4343,11 +4551,13 @@
                       }
                     }, ICONS.printer(14), React.createElement("span", null, "Print Certificate"))
                   : null,
-                st.certImageModal.dataUrl
-                  ? React.createElement("a", {
-                      href: st.certImageModal.dataUrl,
-                      download: "MARINA-Certificate-" + st.certImageModal.serialNumber + ".png",
-                      className: "adm-btn adm-btn-primary"
+                !st.certImageModal.loading
+                  ? React.createElement("button", {
+                      type: "button",
+                      className: "adm-btn adm-btn-primary",
+                      onClick: function () {
+                        self.downloadCertPng(st.certImageModal);
+                      }
                     }, ICONS.download(14), React.createElement("span", null, "Download Certificate (PNG)"))
                   : null,
                 React.createElement("button", { type: "button", className: "adm-btn adm-btn-ghost", onClick: function () { self.setState({ certImageModal: null }); } }, "Close")
