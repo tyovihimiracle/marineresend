@@ -2026,13 +2026,14 @@
   overflow-y: auto;
   overflow-x: auto;
 }
-.adm-cert-sheet-img {
+.adm-cert-sheet-img,
+.adm-cert-sheet-svg {
   width: 100%;
   max-width: 780px;
   height: auto;
   display: block;
   margin: 0 auto;
-  background: #f5eed6;
+  background: #efe7ca;
   border: 1px solid #cbd5e1;
   box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14);
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'marina-mismo-v18';
+const CACHE_NAME = 'marina-mismo-v19';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -14,6 +14,8 @@ const PRECACHE_ASSETS = [
   '/static/js/main.1db8a6a0.chunk.js',
   '/static/js/14.ae731bf3.chunk.js',
   '/static/css/14.2b41c693.chunk.css',
+  '/static/media/ph-coat-of-arms.svg',
+  '/static/media/marina-seal.svg',
   '/static/media/marina-logo.png',
   '/static/media/marina-bg.jpg',
   '/static/media/tx-legal.png',

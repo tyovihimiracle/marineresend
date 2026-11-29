@@ -749,9 +749,13 @@
               var img = new Image();
               img.onload = function () {
                 try {
-                  var maxDim = 900;
+                  var maxDim = 1400;
                   var w = img.width || maxDim;
                   var h = img.height || maxDim;
+                  if (w <= maxDim && h <= maxDim && rawDataUrl && rawDataUrl.length <= 1800000) {
+                    savePhotoUrl(rawDataUrl);
+                    return;
+                  }
                   if (w > maxDim || h > maxDim) {
                     if (w > h) {
                       h = Math.round((h * maxDim) / w);
@@ -769,7 +773,7 @@
                     ctx.imageSmoothingEnabled = true;
                     ctx.imageSmoothingQuality = "high";
                     ctx.drawImage(img, 0, 0, w, h);
-                    var compressed = canvas.toDataURL("image/jpeg", 0.92);
+                    var compressed = canvas.toDataURL("image/jpeg", 0.95);
                     savePhotoUrl(compressed || rawDataUrl);
                     return;
                   }
