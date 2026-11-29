@@ -435,11 +435,11 @@
     var mCanvas = document.createElement("canvas");
     var mCtx = mCanvas.getContext("2d");
 
-    var y = 112;
-    var crestW = 152;
+    var y = 98;
+    var crestW = 172;
     var crestH = Math.round(crestW * 1.108);
     var crestY = y;
-    y += crestH + 26;
+    y += crestH + 24;
 
     var repY = y;
     y += 52;
@@ -532,7 +532,7 @@
     var labelX = MARGIN_X;
     var colonX = MARGIN_X + 196;
     var valX = MARGIN_X + 234;
-    var valLineEndX = MARGIN_X + 574;
+    var maxValLimit = 315;
 
     var rawRows = [
       { label: "Certificate No.", val: certNoStr },
@@ -541,14 +541,17 @@
       { label: "Date of Birth", val: dobStr }
     ];
     var metaRows = [];
+    var maxMeasuredValW = 0;
     for (var rIdx = 0; rIdx < rawRows.length; rIdx++) {
-      var valSize = 23;
+      var valSize = 24;
       var valTxt = String(rawRows[rIdx].val || "--");
       mCtx.font = "700 " + valSize + "px " + FONT_STACK;
-      while (mCtx.measureText(valTxt).width > (valLineEndX - valX - 10) && valSize > 16) {
+      while (mCtx.measureText(valTxt).width > maxValLimit && valSize > 16) {
         valSize -= 1;
         mCtx.font = "700 " + valSize + "px " + FONT_STACK;
       }
+      var measuredW = mCtx.measureText(valTxt).width;
+      if (measuredW > maxMeasuredValW) maxMeasuredValW = measuredW;
       metaRows.push({
         label: rawRows[rIdx].label,
         val: valTxt,
@@ -556,6 +559,7 @@
         ry: rowsTop + rIdx * rowStep + 24
       });
     }
+    var valLineEndX = valX + Math.min(326, Math.max(238, Math.round(maxMeasuredValW + 16)));
 
     var qrSize = 204;
     var qrX = MARGIN_X + 706;
@@ -815,10 +819,10 @@
       // MARINA Seal + Blue Signature Block
       React.createElement("image", {
         href: sealUrl,
-        x: L.logoCenterX - 64,
-        y: L.sigRowTop + 14,
-        width: 128,
-        height: 160,
+        x: L.logoCenterX - 68,
+        y: L.sigRowTop + 10,
+        width: 136,
+        height: 170,
         preserveAspectRatio: "xMidYMid meet"
       }),
 
@@ -1034,7 +1038,7 @@
       '<text x="' + (L.MARGIN_X + L.t2Col1 + L.t2Col2 / 2) + '" y="' + (L.t2Top + 35) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="400" fill="' + L.INK_DARK + '">LIMITATIONS APPLYING (IF ANY)</text>',
       blockXml(L.capLines, L.MARGIN_X + L.t2Col1 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, 32),
       blockXml(L.lim2Lines, L.MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, L.isDualNone2 ? 46 : 36),
-      '<image href="' + escapeSvgXml(sealUrl) + '" x="' + (L.logoCenterX - 64) + '" y="' + (L.sigRowTop + 14) + '" width="128" height="160" preserveAspectRatio="xMidYMid meet"/>',
+      '<image href="' + escapeSvgXml(sealUrl) + '" x="' + (L.logoCenterX - 68) + '" y="' + (L.sigRowTop + 10) + '" width="136" height="170" preserveAspectRatio="xMidYMid meet"/>',
       '<text x="' + L.sigCenterX + '" y="' + L.sigY + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="700" fill="' + L.INK_DARK + '">Atty. HERNANI N. FABIA</text>',
       '<line x1="' + (L.sigCenterX - 146) + '" y1="' + (L.sigY + 11) + '" x2="' + (L.sigCenterX + 146) + '" y2="' + (L.sigY + 11) + '" stroke="' + L.INK_DARK + '" stroke-width="2"/>',
       '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 38) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="20.5" font-weight="400" fill="' + L.INK + '">Administrator</text>',
@@ -1189,9 +1193,9 @@
     drawCenteredBlock(L.lim2Lines, MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, L.isDualNone2 ? 46 : 36);
 
     if (logoImg) {
-      var mW = 128;
+      var mW = 136;
       var mRatio = (logoImg.height && logoImg.width) ? (logoImg.height / logoImg.width) : 1.25;
-      ctx.drawImage(logoImg, L.logoCenterX - mW / 2, L.sigRowTop + 14, mW, Math.round(mW * mRatio));
+      ctx.drawImage(logoImg, L.logoCenterX - mW / 2, L.sigRowTop + 10, mW, Math.round(mW * mRatio));
     }
 
     ctx.textAlign = "center";
@@ -2501,8 +2505,8 @@
       var titleText = "MARINA Certificate - " + (certModal.fullName || "Seafarer");
       var sigSrc = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
       Promise.all([
-        rasterizeToPngDataUrl("/static/media/ph-coat-of-arms.svg", 456, 506, false),
-        rasterizeToPngDataUrl("/static/media/marina-seal.svg", 384, 480, false),
+        rasterizeToPngDataUrl("/static/media/ph-coat-of-arms.svg", 900, 998, false),
+        rasterizeToPngDataUrl("/static/media/marina-seal.svg", 544, 680, false),
         rasterizeToPngDataUrl(sigSrc, 632, 296, false),
         rasterizeToPngDataUrl(certModal.qrDataUrl || "", 540, 540, true),
         srcToInlineDataUrl(certModal.photo || "")

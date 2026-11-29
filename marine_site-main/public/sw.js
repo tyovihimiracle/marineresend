@@ -1,4 +1,4 @@
-const CACHE_NAME = 'marina-mismo-v20';
+const CACHE_NAME = 'marina-mismo-v21';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
