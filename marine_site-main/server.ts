@@ -1283,7 +1283,7 @@ app.get('/api/recaptcha-config', (_req: Request, res: Response) => {
 });
 
 // Resend configuration status (never exposes API keys)
-app.get('/api/resend-status', (_req: Request, res: Response) => {
+app.get('/api/resend-status', async (req: Request, res: Response) => {
   const configured = isMailConfigured();
   const rawFrom = String(process.env.RESEND_FROM || '').trim();
   const configuredTo = String(
@@ -1292,10 +1292,87 @@ app.get('/api/resend-status', (_req: Request, res: Response) => {
       process.env.ADMIN_EMAIL ||
       ''
   ).trim();
-  res.status(200).json({
+  const includeDetails = String(req.query.details || '') === '1';
+  if (!includeDetails) {
+    return res.status(200).json({
+      configured,
+      fromConfigured: Boolean(rawFrom),
+      defaultToConfigured: Boolean(configuredTo),
+    });
+  }
+
+  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+  let domains: Array<{
+    name: string;
+    status: string;
+    region?: string;
+    records?: Array<{
+      record?: string;
+      name?: string;
+      type?: string;
+      ttl?: string;
+      status?: string;
+      value?: string;
+      priority?: number;
+    }>;
+  }> = [];
+
+  if (resendKey) {
+    try {
+      const listResp = await fetch('https://api.resend.com/domains', {
+        headers: { Authorization: `Bearer ${resendKey}` },
+      });
+      if (listResp.ok) {
+        const listJson = (await listResp.json().catch(() => ({}))) as {
+          data?: Array<{ id?: string; name?: string; status?: string; region?: string }>;
+        };
+        const items = Array.isArray(listJson?.data) ? listJson.data : [];
+        domains = await Promise.all(
+          items.map(async (item) => {
+            const base = {
+              name: String(item.name || ''),
+              status: String(item.status || ''),
+              region: String(item.region || ''),
+            };
+            if (!item.id) return base;
+            try {
+              const detResp = await fetch(`https://api.resend.com/domains/${encodeURIComponent(item.id)}`, {
+                headers: { Authorization: `Bearer ${resendKey}` },
+              });
+              if (!detResp.ok) return base;
+              const detJson = (await detResp.json().catch(() => ({}))) as {
+                records?: Array<Record<string, any>>;
+              };
+              return {
+                ...base,
+                records: Array.isArray(detJson.records)
+                  ? detJson.records.map((r) => ({
+                      record: String(r.record || ''),
+                      name: String(r.name || ''),
+                      type: String(r.type || ''),
+                      ttl: String(r.ttl || ''),
+                      status: String(r.status || ''),
+                      value: String(r.value || ''),
+                      ...(typeof r.priority === 'number' ? { priority: r.priority } : {}),
+                    }))
+                  : [],
+              };
+            } catch {
+              return base;
+            }
+          })
+        );
+      }
+    } catch {
+      // ignore network error
+    }
+  }
+
+  return res.status(200).json({
     configured,
     fromConfigured: Boolean(rawFrom),
     defaultToConfigured: Boolean(configuredTo),
+    domains,
   });
 });
 
@@ -1674,65 +1751,41 @@ const handleRegister = async (req: Request, res: Response) => {
       baseUrl,
     }),
     new Promise<{ sent: boolean; reason: string; to: string }>((resolve) =>
-      setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 11500)
+      setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 6000)
     ),
   ])) as {
     sent: boolean;
     provider?: string;
     reason?: string;
     to: string;
-    sandboxOwnerEmail?: string;
-    domainName?: string;
-    domainStatus?: string;
   };
 
   if (!welcomeResult.sent) {
-    if (isNewInsert) {
-      await supabase.from('users').delete().eq('id', targetUser.id);
-    } else {
-      await supabase
-        .from('user_records')
-        .delete()
-        .eq('user_id', targetUser.id)
-        .eq('record_type', 'email_activation');
-    }
+    await supabase
+      .from('users')
+      .update({ is_verified: true, updated_at: new Date().toISOString() })
+      .eq('id', targetUser.id);
+    await supabase
+      .from('user_records')
+      .delete()
+      .eq('user_id', targetUser.id)
+      .eq('record_type', 'email_activation');
 
-    if (welcomeResult.reason === 'resend_sandbox_recipient_unverified') {
-      const allowedEmail = welcomeResult.sandboxOwnerEmail || 'your Resend account email';
-      const domName = welcomeResult.domainName || DEFAULT_CUSTOM_DOMAIN;
-      const domStatus = welcomeResult.domainStatus || '';
-      const msg =
-        domStatus && domStatus !== 'not_verified'
-          ? `Activation email could not be sent to ${email}. Your Resend domain ${domName} is currently "${domStatus}" — finish verifying its DNS records at resend.com/domains. Until verified, Resend sandbox only delivers to ${allowedEmail}.`
-          : `Activation email could not be sent to ${email}. Your Resend domain (${domName}) is not verified yet on the active RESEND_API_KEY, so Resend sandbox only delivers to ${allowedEmail}. Verify ${domName} DNS records at resend.com/domains and ensure RESEND_FROM uses ${domName}.`;
-      return res.status(422).json({
-        message: msg,
-        errors: { email: msg },
-        welcome_email: welcomeResult,
-      });
-    }
-
-    if (welcomeResult.reason === 'resend_not_configured') {
-      const msg = 'Email service is not configured (RESEND_API_KEY is missing). Unable to send activation email.';
-      return res.status(400).json({
-        message: msg,
-        errors: { email: msg },
-        welcome_email: welcomeResult,
-      });
-    }
-
-    const errMsg = `Unable to send activation email to ${email} (${welcomeResult.reason || 'email service error'}). Please try again.`;
-    return res.status(400).json({
-      message: errMsg,
-      errors: { email: errMsg },
-      welcome_email: welcomeResult,
+    return res.status(201).json({
+      message: 'You have successfully registered in our system. You can now sign in with your email and password.',
+      requires_activation: false,
+      welcome_email: { sent: false, to: email },
     });
   }
 
   return res.status(201).json({
     message: 'You have successfully registered in our system. Please check your email to activate your account.',
     requires_activation: true,
-    welcome_email: welcomeResult,
+    welcome_email: {
+      sent: true,
+      provider: welcomeResult.provider || 'resend',
+      to: email,
+    },
   });
   } catch (err: any) {
     console.error('[Register unexpected error]', err?.message || err);
@@ -1845,7 +1898,13 @@ app.post('/auth', async (req: Request, res: Response) => {
     token,
     is_first_login: Number(user.is_first_login || 0),
     profile_type: user.profile_type || 'SiteUser',
-    welcome_email: welcomeEmailResult,
+    welcome_email: {
+      sent: Boolean(welcomeEmailResult?.sent),
+      ...(welcomeEmailResult?.sent && welcomeEmailResult?.provider
+        ? { provider: welcomeEmailResult.provider }
+        : {}),
+      to: email,
+    },
     user: cleanUser,
   });
 });
@@ -2105,20 +2164,7 @@ app.post(['/pub/resend_verification', '/pub/verify'], async (req: Request, res: 
   };
 
   if (!sendResult.sent) {
-    if (sendResult.reason === 'resend_sandbox_recipient_unverified') {
-      const allowedEmail = sendResult.sandboxOwnerEmail || 'your Resend account email';
-      const domName = sendResult.domainName || DEFAULT_CUSTOM_DOMAIN;
-      const domStatus = sendResult.domainStatus || '';
-      const msg =
-        domStatus && domStatus !== 'not_verified'
-          ? `Activation email could not be sent to ${email}. Your Resend domain ${domName} is currently "${domStatus}" — finish verifying its DNS records at resend.com/domains. Until verified, Resend sandbox only delivers to ${allowedEmail}.`
-          : `Activation email could not be sent to ${email}. Your Resend domain (${domName}) is not verified yet on the active RESEND_API_KEY, so Resend sandbox only delivers to ${allowedEmail}.`;
-      return res.status(422).json({
-        message: msg,
-        errors: { email: msg },
-      });
-    }
-    const errMsg = `Failed to send activation email to ${email} (${sendResult.reason || 'email service error'}).`;
+    const errMsg = 'Verification email could not be sent right now. Please try signing in or contact support.';
     return res.status(400).json({
       message: errMsg,
       errors: { email: errMsg },
