@@ -105,17 +105,16 @@
   ].join("");
 
   var FABIA_SIGNATURE_SVG = [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 115">',
-    '<g fill="none" stroke="#1e293b" stroke-linecap="round" stroke-linejoin="round">',
-    '<path d="M52 72 C64 46, 70 28, 70 12 L68 104 C68 78, 72 62, 78 66 C82 70, 86 60, 92 68 C97 74, 102 60, 108 66 C113 70, 118 62, 125 65 C132 68, 138 62, 144 65" stroke-width="3.4"/>',
-    '<path d="M148 64 C152 48, 155 46, 156 64 C157 68, 161 58, 165 65" stroke-width="3"/>',
-    '<circle cx="155" cy="40" r="2.2" fill="#1e293b"/>',
-    '<path d="M174 34 L173 98" stroke-width="3.2"/>',
-    '<path d="M179 68 C184 62, 189 62, 192 67" stroke-width="2.6"/>',
-    '<path d="M206 16 L204 102" stroke-width="3.4"/>',
-    '<path d="M205 64 C213 54, 219 52, 224 62 C228 69, 232 58, 238 64 C244 68, 250 58, 258 63" stroke-width="3.1"/>',
-    '<circle cx="222" cy="41" r="2.2" fill="#1e293b"/>',
-    '<path d="M40 80 L264 78" stroke-width="1.8" opacity="0.55"/>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 130">',
+    '<g fill="none" stroke="#163cd6" stroke-linecap="round" stroke-linejoin="round">',
+    '<path d="M58 84 C68 62, 73 42, 74 14 L70 118 C72 86, 75 68, 82 72 C87 76, 92 64, 98 73 C103 79, 108 62, 114 71 C119 76, 125 65, 132 69 C139 72, 145 64, 152 69" stroke-width="4.2"/>',
+    '<path d="M156 68 C160 50, 163 48, 164 68 C165 73, 170 61, 174 69" stroke-width="3.6"/>',
+    '<circle cx="163" cy="41" r="2.6" fill="#163cd6"/>',
+    '<path d="M185 32 L183 108" stroke-width="3.8"/>',
+    '<path d="M190 73 C196 66, 201 66, 205 72" stroke-width="3.1"/>',
+    '<path d="M218 12 L215 112" stroke-width="4.2"/>',
+    '<path d="M217 69 C226 56, 232 54, 238 66 C242 74, 247 61, 253 68 C259 73, 266 61, 274 67" stroke-width="3.8"/>',
+    '<circle cx="235" cy="41" r="2.6" fill="#163cd6"/>',
     '</g>',
     '</svg>'
   ].join("");
@@ -151,7 +150,7 @@
 
   function formatCertFunctionLines(fnText) {
     var raw = String(fnText || "").trim();
-    if (!raw) return ["Navigation", "Cargo handling and stowage", "Controlling the operation of the ship and care for persons on board"];
+    if (!raw || /^N\/?A$/i.test(raw) || raw === "-") return ["Navigation", "Cargo handling and stowage", "Controlling the operation of the ship and care for persons on board"];
     if (raw.indexOf("\n") > -1) {
       return raw.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
     }
@@ -170,11 +169,128 @@
     var list = Array.isArray(lims)
       ? lims
       : String(lims || "None").split(/[\n,;]+/);
-    var cleaned = list.map(function (x) { return String(x || "").trim(); }).filter(Boolean);
-    if (!cleaned.length) return ["None"];
-    return cleaned.map(function (x) {
+    var cleaned = list
+      .map(function (x) { return String(x || "").trim(); })
+      .filter(function (x) { return Boolean(x) && x !== "-" && !/^N\/?A$/i.test(x); });
+    if (!cleaned.length) return ["None", "None"];
+    var normalized = cleaned.map(function (x) {
       return x.toUpperCase() === "NONE" ? "None" : x;
     });
+    if (normalized.length === 1 && normalized[0] === "None") {
+      return ["None", "None"];
+    }
+    return normalized;
+  }
+
+  function cleanCertAttr(val) {
+    var s = String(val || "").trim();
+    if (!s || /^N\/?A$/i.test(s) || s === "-" || s === "--") return "";
+    return s;
+  }
+
+  function resolveCertStcwInfo(rawInput) {
+    var d = rawInput || {};
+    var explicitFn = cleanCertAttr(d.functionText || d.function_name);
+    var explicitCap = cleanCertAttr(d.capacityText || d.capacity);
+    var explicitLvl = cleanCertAttr(d.levelText || d.level_of_responsibility);
+    var explicitReg = cleanCertAttr(d.regulationNo || d.regulation_no);
+
+    var title = cleanCertAttr(d.titleText || d.title_of_certificate || d.name);
+    var typeHint = cleanCertAttr(d.certType || d.certificate_type || d.type);
+    var certNo = cleanCertAttr(d.certificateNo || d.certificate_no);
+    var combined = [title, typeHint, explicitCap, explicitFn, certNo, explicitReg].join(" ").toUpperCase();
+
+    var fnOut = explicitFn;
+    var capOut = explicitCap;
+    var lvlOut = explicitLvl;
+    var regOut = explicitReg;
+
+    if (!fnOut || !capOut) {
+      if (/\bGOC\b|GMDSS|RADIO\s*OPERATOR|RADIO\s*COMMUNICATION|\bIV\/2\b/.test(combined)) {
+        if (!fnOut) fnOut = "Radio Communications";
+        if (!capOut) capOut = "GMDSS Radio Operator";
+        if (!lvlOut) lvlOut = "OPERATIONAL";
+        if (!regOut) regOut = "IV/2";
+      } else if (/MASTER\s+MARINER|MASTER\b|\bII\/2\b|CHIEF\s+MATE/.test(combined)) {
+        if (!fnOut) fnOut = "Navigation\nCargo handling and stowage\nControlling the operation of the ship and care for persons on board";
+        if (!capOut) capOut = /MASTER\b/.test(combined) && !/CHIEF\s+MATE/.test(combined) ? "MASTER" : "CHIEF MATE";
+        if (!lvlOut) lvlOut = "MANAGEMENT";
+        if (!regOut) regOut = "II/2";
+      } else if (/ENGINEERING\s*WATCH|COICEW|\bIII\/1\b/.test(combined)) {
+        if (!fnOut) fnOut = "Marine engineering\nElectrical, electronic and control engineering\nMaintenance and repair\nControlling the operation of the ship and care for persons on board";
+        if (!capOut) capOut = "OFFICER IN CHARGE OF AN ENGINEERING WATCH";
+        if (!lvlOut) lvlOut = "OPERATIONAL";
+        if (!regOut) regOut = "III/1";
+      } else if (/CHIEF\s+ENGINEER|SECOND\s+ENGINEER|\bIII\/2\b/.test(combined)) {
+        if (!fnOut) fnOut = "Marine engineering\nElectrical, electronic and control engineering\nMaintenance and repair\nControlling the operation of the ship and care for persons on board";
+        if (!capOut) capOut = /SECOND\s+ENGINEER/.test(combined) ? "SECOND ENGINEER OFFICER" : "CHIEF ENGINEER OFFICER";
+        if (!lvlOut) lvlOut = "MANAGEMENT";
+        if (!regOut) regOut = "III/2";
+      } else if (/NAVIGATIONAL\s*WATCH|COICNW|DECK\s*OFFICER|\bII\/1\b|\bOIC\b/.test(combined)) {
+        if (!fnOut) fnOut = "Navigation\nCargo handling and stowage\nControlling the operation of the ship and care for persons on board";
+        if (!capOut) capOut = "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH";
+        if (!lvlOut) lvlOut = "OPERATIONAL";
+        if (!regOut) regOut = "II/1";
+      } else if (/ELECTRO[-\s]*TECHNICAL|ETO\b|\bIII\/6\b/.test(combined)) {
+        if (!fnOut) fnOut = "Electrical, electronic and control engineering\nMaintenance and repair\nControlling the operation of the ship and care for persons on board";
+        if (!capOut) capOut = "ELECTRO-TECHNICAL OFFICER";
+        if (!lvlOut) lvlOut = "OPERATIONAL";
+        if (!regOut) regOut = "III/6";
+      } else if (title) {
+        if (!fnOut) fnOut = title;
+        if (!capOut) capOut = title.toUpperCase();
+        if (!lvlOut) lvlOut = "OPERATIONAL";
+        if (!regOut) regOut = /\bCOP\b/i.test(typeHint) ? "VI/1" : "II/1";
+      }
+    }
+
+    return {
+      functionText: fnOut || "Navigation\nCargo handling and stowage\nControlling the operation of the ship and care for persons on board",
+      capacityText: capOut || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+      levelText: (lvlOut || "OPERATIONAL").toUpperCase(),
+      regulationNo: regOut || "II/1"
+    };
+  }
+
+  function drawParchmentPaper(ctx, W, H) {
+    // Base warm cream-parchment paper fill matched to authentic MARINA certificate stock
+    var baseGrad = ctx.createRadialGradient(W * 0.48, H * 0.42, W * 0.12, W * 0.5, H * 0.5, H * 0.78);
+    baseGrad.addColorStop(0, "#f2ebd2");
+    baseGrad.addColorStop(0.55, "#ede5c8");
+    baseGrad.addColorStop(1, "#e5dcba");
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle organic mottled parchment fiber pattern
+    var tile = document.createElement("canvas");
+    tile.width = 256;
+    tile.height = 256;
+    var tctx = tile.getContext("2d");
+    if (tctx) {
+      var seed = 41927;
+      var rand = function () {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (var i = 0; i < 420; i++) {
+        var bx = rand() * 256;
+        var by = rand() * 256;
+        var br = 12 + rand() * 44;
+        var warm = rand() > 0.45;
+        var rg = tctx.createRadialGradient(bx, by, 1, bx, by, br);
+        rg.addColorStop(0, warm ? "rgba(182, 162, 108, 0.032)" : "rgba(255, 250, 232, 0.038)");
+        rg.addColorStop(1, "rgba(235, 226, 196, 0)");
+        tctx.fillStyle = rg;
+        tctx.beginPath();
+        tctx.arc(bx, by, br, 0, Math.PI * 2);
+        tctx.fill();
+      }
+      var pat = ctx.createPattern(tile, "repeat");
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
   }
 
   function loadCanvasImage(src) {
@@ -214,12 +330,14 @@
   function renderMarinaCertificateCanvasPng(certData) {
     var W = 1654;
     var H = 2339;
-    var MARGIN_X = 168;
+    var MARGIN_X = 216;
     var CONTENT_W = W - MARGIN_X * 2;
-    var INK = "#374151";
-    var INK_DARK = "#1f2937";
-    var BORDER = "#334155";
+    var INK = "#1c1914";
+    var INK_DARK = "#14120e";
+    var BORDER = "#1c1914";
     var FONT_STACK = '"Helvetica Neue", Arial, Helvetica, sans-serif';
+
+    var stcw = resolveCertStcwInfo(certData);
 
     var crestUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHILIPPINES_CREST_SVG);
     var sigUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
@@ -243,20 +361,19 @@
       canvas.height = H;
       var ctx = canvas.getContext("2d");
 
-      // White A4 sheet
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, W, H);
+      // Warm cream textured parchment stock
+      drawParchmentPaper(ctx, W, H);
 
-      var y = 104;
+      var y = 124;
 
       // 1. Philippines Coat of Arms Crest
       if (crestImg) {
-        var crestW = 132;
-        var crestH = 142;
+        var crestW = 148;
+        var crestH = 158;
         ctx.drawImage(crestImg, (W - crestW) / 2, y, crestW, crestH);
-        y += crestH + 10;
+        y += crestH + 20;
       } else {
-        y += 140;
+        y += 160;
       }
 
       // 2. Republic & Convention Header
@@ -266,15 +383,15 @@
 
       ctx.font = "700 25px " + FONT_STACK;
       ctx.fillText("REPUBLIC OF THE PHILIPPINES", W / 2, y);
-      y += 50;
+      y += 52;
 
-      ctx.font = "700 24px " + FONT_STACK;
+      ctx.font = "700 24.5px " + FONT_STACK;
       ctx.fillText("CERTIFICATE ISSUED UNDER THE PROVISIONS OF THE INTERNATIONAL", W / 2, y);
       y += 30;
       ctx.fillText("CONVENTION ON STANDARDS OF TRAINING, CERTIFICATION AND WATCHKEEPING", W / 2, y);
       y += 30;
       ctx.fillText("FOR SEAFARERS, 1978, AS AMENDED", W / 2, y);
-      y += 66;
+      y += 68;
 
       // 3. Lead-in & Holder Name
       ctx.fillStyle = INK;
@@ -282,33 +399,33 @@
       ctx.fillText("The Government of the Republic of the Philippines,", W / 2, y);
       y += 30;
       ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, y);
-      y += 66;
+      y += 72;
 
       var fullName = String(certData.fullName || "SEAFARER NAME").trim().toUpperCase();
-      ctx.fillStyle = "#334155";
-      ctx.font = "700 44px " + FONT_STACK;
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "700 48px " + FONT_STACK;
       while (ctx.measureText(fullName).width > CONTENT_W && parseInt(ctx.font, 10) > 26) {
         var curSz = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
         ctx.font = "700 " + (curSz - 2) + "px " + FONT_STACK;
       }
       ctx.fillText(fullName, W / 2, y);
       var nameW = ctx.measureText(fullName).width;
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.moveTo((W - nameW) / 2, y + 7);
-      ctx.lineTo((W + nameW) / 2, y + 7);
+      ctx.moveTo((W - nameW) / 2, y + 6);
+      ctx.lineTo((W + nameW) / 2, y + 6);
       ctx.stroke();
-      y += 52;
+      y += 58;
 
       // 4. Qualification Paragraph
-      var regRaw = String(certData.regulationNo || "II/1").trim();
+      var regRaw = String(stcw.regulationNo || "II/1").trim();
       var regPhrase = /^regulation\s+/i.test(regRaw) ? regRaw : ("Regulation " + regRaw);
       var qualText = "has been duly qualified in accordance with the provisions of " + regPhrase + " of the STCW Convention, 1978, as amended, and has been found competent to perform the following functions, at the level specified, subject to any limitation indicated, as follows:";
 
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 23px " + FONT_STACK;
+      ctx.font = "400 23.5px " + FONT_STACK;
       var qualLines = wrapCanvasLines(ctx, [qualText], CONTENT_W);
       for (var q = 0; q < qualLines.length; q++) {
         ctx.fillText(qualLines[q], MARGIN_X, y);
@@ -318,19 +435,20 @@
 
       // 5. Table 1 (FUNCTION | LEVEL | LIMITATIONS APPLYING (IF ANY))
       var t1Col1 = Math.round(CONTENT_W * 0.50);
-      var t1Col2 = Math.round(CONTENT_W * 0.17);
+      var t1Col2 = Math.round(CONTENT_W * 0.145);
       var t1Col3 = CONTENT_W - t1Col1 - t1Col2;
-      var t1HeadH = 58;
+      var t1HeadH = 56;
 
-      ctx.font = "700 23px " + FONT_STACK;
-      var fnLines = wrapCanvasLines(ctx, formatCertFunctionLines(certData.functionText), t1Col1 - 36);
-      var lvlLines = wrapCanvasLines(ctx, [String(certData.levelText || "OPERATIONAL").toUpperCase()], t1Col2 - 20);
+      ctx.font = "700 23.5px " + FONT_STACK;
+      var fnLines = wrapCanvasLines(ctx, formatCertFunctionLines(stcw.functionText), t1Col1 - 36);
+      var lvlLines = wrapCanvasLines(ctx, [String(stcw.levelText || "OPERATIONAL").toUpperCase()], t1Col2 - 16);
       var lim1Lines = wrapCanvasLines(ctx, formatCertLimitationsLines(certData.limitations), t1Col3 - 28);
+      var isDualNone1 = (lim1Lines.length === 2 && lim1Lines[0] === "None" && lim1Lines[1] === "None");
       var maxT1Lines = Math.max(fnLines.length, lvlLines.length, lim1Lines.length, 1);
-      var t1BodyH = Math.max(250, maxT1Lines * 32 + 96);
+      var t1BodyH = Math.max(255, maxT1Lines * 36 + 100);
 
       ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(MARGIN_X, y, CONTENT_W, t1HeadH + t1BodyH);
       ctx.beginPath();
       ctx.moveTo(MARGIN_X, y + t1HeadH);
@@ -343,7 +461,7 @@
 
       ctx.textAlign = "center";
       ctx.fillStyle = INK;
-      ctx.font = "400 22px " + FONT_STACK;
+      ctx.font = "400 22.5px " + FONT_STACK;
       ctx.fillText("FUNCTION", MARGIN_X + t1Col1 / 2, y + 36);
       ctx.fillText("LEVEL", MARGIN_X + t1Col1 + t1Col2 / 2, y + 36);
       ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + 36);
@@ -357,17 +475,17 @@
       };
 
       ctx.fillStyle = INK_DARK;
-      ctx.font = "700 22px " + FONT_STACK;
-      drawCenteredBlock(fnLines, MARGIN_X + t1Col1 / 2, y + t1HeadH, t1BodyH, 31);
-      drawCenteredBlock(lvlLines, MARGIN_X + t1Col1 + t1Col2 / 2, y + t1HeadH, t1BodyH, 31);
-      drawCenteredBlock(lim1Lines, MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + t1HeadH, t1BodyH, 34);
+      ctx.font = "700 23px " + FONT_STACK;
+      drawCenteredBlock(fnLines, MARGIN_X + t1Col1 / 2, y + t1HeadH, t1BodyH, 32);
+      drawCenteredBlock(lvlLines, MARGIN_X + t1Col1 + t1Col2 / 2, y + t1HeadH, t1BodyH, 32);
+      drawCenteredBlock(lim1Lines, MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + t1HeadH, t1BodyH, isDualNone1 ? 46 : 36);
 
-      y += t1HeadH + t1BodyH + 44;
+      y += t1HeadH + t1BodyH + 40;
 
       // 6. Capacity Lead-in Paragraph
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 23px " + FONT_STACK;
+      ctx.font = "400 23.5px " + FONT_STACK;
       var capLeadLines = wrapCanvasLines(ctx, [
         "The lawful holder of this certificate may serve in the following capacity or capacities specified in the applicable safe manning requirements of the Administration:"
       ], CONTENT_W);
@@ -378,18 +496,19 @@
       y += 14;
 
       // 7. Table 2 (CAPACITY | LIMITATIONS APPLYING (IF ANY))
-      var t2Col1 = Math.round(CONTENT_W * 0.45);
+      var t2Col1 = Math.round(CONTENT_W * 0.44);
       var t2Col2 = CONTENT_W - t2Col1;
-      var t2HeadH = 58;
+      var t2HeadH = 54;
 
-      ctx.font = "700 23px " + FONT_STACK;
-      var capLines = wrapCanvasLines(ctx, [String(certData.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH").toUpperCase()], t2Col1 - 36);
+      ctx.font = "700 23.5px " + FONT_STACK;
+      var capLines = wrapCanvasLines(ctx, [String(stcw.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH")], t2Col1 - 36);
       var lim2Lines = wrapCanvasLines(ctx, formatCertLimitationsLines(certData.limitations), t2Col2 - 36);
+      var isDualNone2 = (lim2Lines.length === 2 && lim2Lines[0] === "None" && lim2Lines[1] === "None");
       var maxT2Lines = Math.max(capLines.length, lim2Lines.length, 1);
-      var t2BodyH = Math.max(220, maxT2Lines * 32 + 86);
+      var t2BodyH = Math.max(206, maxT2Lines * 36 + 88);
 
       ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(MARGIN_X, y, CONTENT_W, t2HeadH + t2BodyH);
       ctx.beginPath();
       ctx.moveTo(MARGIN_X, y + t2HeadH);
@@ -400,65 +519,69 @@
 
       ctx.textAlign = "center";
       ctx.fillStyle = INK;
-      ctx.font = "400 22px " + FONT_STACK;
-      ctx.fillText("CAPACITY", MARGIN_X + t2Col1 / 2, y + 36);
-      ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t2Col1 + t2Col2 / 2, y + 36);
+      ctx.font = "400 22.5px " + FONT_STACK;
+      ctx.fillText("CAPACITY", MARGIN_X + t2Col1 / 2, y + 35);
+      ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t2Col1 + t2Col2 / 2, y + 35);
 
       ctx.fillStyle = INK_DARK;
-      ctx.font = "700 22px " + FONT_STACK;
-      drawCenteredBlock(capLines, MARGIN_X + t2Col1 / 2, y + t2HeadH, t2BodyH, 31);
-      drawCenteredBlock(lim2Lines, MARGIN_X + t2Col1 + t2Col2 / 2, y + t2HeadH, t2BodyH, 34);
+      ctx.font = "700 23px " + FONT_STACK;
+      drawCenteredBlock(capLines, MARGIN_X + t2Col1 / 2, y + t2HeadH, t2BodyH, 32);
+      drawCenteredBlock(lim2Lines, MARGIN_X + t2Col1 + t2Col2 / 2, y + t2HeadH, t2BodyH, isDualNone2 ? 46 : 36);
 
       y += t2HeadH + t2BodyH + 46;
 
-      // 8. MARINA Seal (Left) + Administrator Signature (Right)
-      var logoCenterX = MARGIN_X + Math.round(CONTENT_W * 0.21);
+      // 8. MARINA Seal (Left) + Blue Administrator Signature (Right)
+      var logoCenterX = MARGIN_X + Math.round(CONTENT_W * 0.22);
       if (logoImg) {
-        var mW = 152;
+        var mW = 136;
         var mH = Math.round((logoImg.height / (logoImg.width || 1)) * mW);
-        ctx.drawImage(logoImg, logoCenterX - mW / 2, y + 12, mW, mH);
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.drawImage(logoImg, logoCenterX - mW / 2, y + 16, mW, mH);
+        ctx.restore();
       }
 
-      var sigCenterX = MARGIN_X + Math.round(CONTENT_W * 0.76);
-      if (sigImg) {
-        ctx.drawImage(sigImg, sigCenterX - 150, y - 16, 300, 108);
-      }
-      var sigY = y + 88;
+      var sigCenterX = MARGIN_X + Math.round(CONTENT_W * 0.745);
+      var sigY = y + 84;
       ctx.textAlign = "center";
       ctx.fillStyle = INK_DARK;
-      ctx.font = "700 21px " + FONT_STACK;
+      ctx.font = "700 21.5px " + FONT_STACK;
       ctx.fillText("Atty. HERNANI N. FABIA", sigCenterX, sigY);
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(sigCenterX - 145, sigY + 11);
-      ctx.lineTo(sigCenterX + 145, sigY + 11);
+      ctx.moveTo(sigCenterX - 146, sigY + 11);
+      ctx.lineTo(sigCenterX + 146, sigY + 11);
       ctx.stroke();
 
       ctx.fillStyle = INK;
-      ctx.font = "400 21px " + FONT_STACK;
+      ctx.font = "400 20.5px " + FONT_STACK;
       ctx.fillText("Administrator", sigCenterX, sigY + 38);
       ctx.font = "700 21px " + FONT_STACK;
       ctx.fillText("MARITIME INDUSTRY AUTHORITY", sigCenterX, sigY + 66);
-      ctx.font = "400 18px " + FONT_STACK;
+      ctx.font = "400 18.5px " + FONT_STACK;
       ctx.fillText("Bonifacio Drive corner 20th Street,", sigCenterX, sigY + 91);
       ctx.fillText("Port Area, Manila, 1018 Philippines", sigCenterX, sigY + 114);
 
-      y = Math.max(y + 215, sigY + 158);
+      if (sigImg) {
+        ctx.drawImage(sigImg, sigCenterX - 158, y - 22, 316, 148);
+      }
+
+      y = Math.max(y + 225, sigY + 162);
 
       // 9. Shipboard Original Copy Notice + Site Verify URL
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
       ctx.font = "400 22px " + FONT_STACK;
       var noticeLines = wrapCanvasLines(ctx, [
-        "This certificate must be kept available in its original form on board the ship on which the lawful holder is serving as required under regulation I/2, paragraph 11 of the convention."
+        "This certificate must be kept available in its original form on board the ship on which the lawful holder is serving as required under regulation 1/2, paragraph 11 of the convention."
       ], CONTENT_W);
       for (var nIdx = 0; nIdx < noticeLines.length; nIdx++) {
         ctx.fillText(noticeLines[nIdx], MARGIN_X, y);
         y += 32;
       }
       ctx.fillText("https://online-appointmentmarinagov.ph/verify-id-certificate", MARGIN_X, y + 4);
-      y += 66;
+      y += 64;
 
       // 10. Bottom Section: Vertical SN + Metadata Rows + QR Code + Officer Portrait
       var serialStr = String(certData.serialNumber || "").trim();
@@ -468,16 +591,16 @@
       var dobStr = formatCertDisplayDate(certData.birthDate);
 
       var rowsTop = y;
-      var rowStep = 45;
+      var rowStep = 46;
 
       // Rotated vertical SN on far left
       if (serialStr) {
         ctx.save();
-        ctx.translate(108, rowsTop + rowStep * 1.65);
+        ctx.translate(154, rowsTop + rowStep * 1.72);
         ctx.rotate(-Math.PI / 2);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#475569";
+        ctx.fillStyle = INK_DARK;
         ctx.font = "700 32px " + FONT_STACK;
         ctx.fillText("SN: " + serialStr, 0, 0);
         ctx.restore();
@@ -486,14 +609,14 @@
       // 4 Underlined Metadata Lines
       var metaRows = [
         { label: "Certificate No.", val: certNoStr },
-        { label: "Date of issue", val: issueStr },
+        { label: "Date of Issue", val: issueStr },
         { label: "Date of Expiry", val: expiryStr },
         { label: "Date of Birth", val: dobStr }
       ];
-      var labelX = MARGIN_X + 12;
-      var colonX = MARGIN_X + 218;
-      var valX = MARGIN_X + 258;
-      var valLineEndX = MARGIN_X + 584;
+      var labelX = MARGIN_X;
+      var colonX = MARGIN_X + 194;
+      var valX = MARGIN_X + 234;
+      var valLineEndX = MARGIN_X + 516;
 
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
@@ -504,34 +627,33 @@
         ctx.fillText(metaRows[rIdx].label, labelX, ry);
         ctx.fillText(":", colonX, ry);
         ctx.fillStyle = INK_DARK;
-        ctx.font = "500 23px " + FONT_STACK;
+        ctx.font = "700 22.5px " + FONT_STACK;
         var valTxt = String(metaRows[rIdx].val || "--");
         while (ctx.measureText(valTxt).width > (valLineEndX - valX - 6) && parseInt(ctx.font, 10) > 16) {
           var vSz = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
-          ctx.font = "500 " + (vSz - 1) + "px " + FONT_STACK;
+          ctx.font = "700 " + (vSz - 1) + "px " + FONT_STACK;
         }
         ctx.fillText(valTxt, valX, ry);
-        ctx.strokeStyle = "#475569";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = INK_DARK;
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.moveTo(valX, ry + 8);
         ctx.lineTo(valLineEndX, ry + 8);
         ctx.stroke();
       }
 
-      // Crisp QR Code
-      var qrSize = 212;
-      var qrX = MARGIN_X + 706;
-      var qrY = rowsTop - 2;
+      // Crisp QR Code blended onto warm parchment stock
+      var qrSize = 204;
+      var qrX = MARGIN_X + 648;
+      var qrY = rowsTop + 2;
       if (qrImg) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(qrX, qrY, qrSize, qrSize);
+        ctx.globalCompositeOperation = "multiply";
         ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
         ctx.restore();
       } else {
-        ctx.strokeStyle = "#cbd5e1";
+        ctx.strokeStyle = "#94a3b8";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(qrX, qrY, qrSize, qrSize);
         ctx.textAlign = "center";
@@ -541,12 +663,10 @@
       }
 
       // Officer Portrait (far right)
-      var photoW = 212;
-      var photoH = 224;
-      var photoX = MARGIN_X + CONTENT_W - photoW;
-      var photoY = rowsTop - 10;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(photoX, photoY, photoW, photoH);
+      var photoW = 248;
+      var photoH = 266;
+      var photoX = MARGIN_X + CONTENT_W - photoW + 38;
+      var photoY = rowsTop - 14;
       if (photoImg && photoImg.width && photoImg.height) {
         var scale = Math.max(photoW / photoImg.width, photoH / photoImg.height);
         var dw = photoImg.width * scale;
@@ -561,33 +681,33 @@
         ctx.restore();
       } else {
         // Clean neutral passport silhouette if officer has no uploaded photo yet
-        ctx.fillStyle = "#f1f5f9";
+        ctx.fillStyle = "#f4efe0";
         ctx.fillRect(photoX, photoY, photoW, photoH);
-        ctx.strokeStyle = "#cbd5e1";
+        ctx.strokeStyle = "#b8ae8e";
         ctx.lineWidth = 1.5;
         ctx.strokeRect(photoX, photoY, photoW, photoH);
         ctx.fillStyle = "#94a3b8";
         ctx.beginPath();
-        ctx.arc(photoX + photoW / 2, photoY + 86, 36, 0, Math.PI * 2);
+        ctx.arc(photoX + photoW / 2, photoY + 102, 40, 0, Math.PI * 2);
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(photoX + photoW / 2, photoY + 206, 68, Math.PI, 0);
+        ctx.arc(photoX + photoW / 2, photoY + 236, 76, Math.PI, 0);
         ctx.fill();
       }
 
       // Signature of the holder line at bottom
-      var sigLineY = rowsTop + rowStep * 4 + 86;
+      var sigLineY = rowsTop + rowStep * 4 + 90;
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 20px " + FONT_STACK;
+      ctx.font = "400 19.5px " + FONT_STACK;
       var sigLabel = "Signature of the holder of the certificate:";
       ctx.fillText(sigLabel, MARGIN_X, sigLineY);
       var sigLabelW = ctx.measureText(sigLabel).width;
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(MARGIN_X + sigLabelW + 14, sigLineY + 2);
-      ctx.lineTo(MARGIN_X + sigLabelW + 314, sigLineY + 2);
+      ctx.moveTo(MARGIN_X + sigLabelW + 10, sigLineY + 2);
+      ctx.lineTo(MARGIN_X + sigLabelW + 306, sigLineY + 2);
       ctx.stroke();
 
       return canvas.toDataURL("image/png");
@@ -1499,6 +1619,7 @@
         self.notify("error", "Enter a certificate Serial Number first to generate the certificate image.");
         return;
       }
+      var stcwResolved = resolveCertStcwInfo(info);
       var modalState = {
         serialNumber: serial,
         certificateNo: info.certificateNo || serial,
@@ -1506,16 +1627,18 @@
         birthDate: info.birthDate || "--",
         issueDate: info.issueDate || "--",
         expiryDate: info.expiryDate || "--",
-        functionText: info.functionText || "",
-        levelText: info.levelText || "OPERATIONAL",
-        regulationNo: info.regulationNo || "II/1",
-        capacityText: info.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        functionText: stcwResolved.functionText,
+        levelText: stcwResolved.levelText,
+        regulationNo: stcwResolved.regulationNo,
+        capacityText: stcwResolved.capacityText,
         limitations: info.limitations || "None",
         photo: info.photo || "",
         status: info.status || "VALID",
         qrUrl: info.qrUrl || buildSiteQrUrl(serial),
         qrDataUrl: info.qrDataUrl || "",
         dobDraft: (info.birthDate && info.birthDate !== "--") ? String(info.birthDate) : "",
+        fnDraft: stcwResolved.functionText.replace(/\n+/g, "; "),
+        capDraft: stcwResolved.capacityText,
         dataUrl: "",
         loading: true
       };
@@ -1563,6 +1686,15 @@
       if (!c) return;
       var serial = String(c.serial_number || c.certificate_no || c.certificate_number || "").trim();
       var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
+      var resolved = resolveCertStcwInfo({
+        function_name: c.function_name,
+        capacity: c.capacity,
+        level_of_responsibility: c.level_of_responsibility,
+        regulation_no: c.regulation_no,
+        title_of_certificate: c.title_of_certificate,
+        certificate_type: c.certificate_type,
+        certificate_no: c.certificate_no || c.certificate_number || serial
+      });
       self.generateAndShowCertImage({
         serialNumber: serial,
         certificateNo: c.certificate_no || c.certificate_number || serial,
@@ -1570,10 +1702,10 @@
         birthDate: c.birth_date || "--",
         issueDate: c.issue_date || "--",
         expiryDate: c.expiry_date || "--",
-        functionText: c.function_name || c.title_of_certificate || "",
-        levelText: c.level_of_responsibility || "OPERATIONAL",
-        regulationNo: c.regulation_no || "II/1",
-        capacityText: c.capacity || c.title_of_certificate || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        functionText: resolved.functionText,
+        levelText: resolved.levelText,
+        regulationNo: resolved.regulationNo,
+        capacityText: resolved.capacityText,
         limitations: c.limitations || "None",
         photo: c.photo || c.image_url || c.document_url || "",
         status: c.status || "VALID",
@@ -1587,6 +1719,15 @@
       var u = userObj || {};
       var serial = String(rec.serial_no || rec.serial_number || rec.certificate_no || "").trim();
       var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
+      var resolved = resolveCertStcwInfo({
+        function_name: rec.function_name,
+        capacity: rec.capacity,
+        level_of_responsibility: rec.level_of_responsibility,
+        regulation_no: rec.regulation_no,
+        name: rec.name,
+        type: rec.type,
+        certificate_no: rec.certificate_no || serial
+      });
       self.generateAndShowCertImage({
         serialNumber: serial,
         certificateNo: rec.certificate_no || serial,
@@ -1594,10 +1735,10 @@
         birthDate: rec.birth_date || u.birth_date || "--",
         issueDate: rec.date_issued || rec.issue_date || "--",
         expiryDate: rec.date_expired || rec.expiry_date || "--",
-        functionText: rec.function_name || rec.name || "",
-        levelText: rec.level_of_responsibility || "OPERATIONAL",
-        regulationNo: rec.regulation_no || "II/1",
-        capacityText: rec.capacity || rec.name || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+        functionText: resolved.functionText,
+        levelText: resolved.levelText,
+        regulationNo: resolved.regulationNo,
+        capacityText: resolved.capacityText,
         limitations: rec.limitation || rec.limitations || "None",
         photo: u.photo || "",
         status: rec.status || rec.bucket_status || "VALID",
@@ -1625,7 +1766,7 @@
           return;
         }
         doc.open();
-        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#fff;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;}</style></head><body></body></html>');
+        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#ece4c8;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body></body></html>');
         doc.close();
         doc.title = String(titleText || "MARINA Certificate");
         var imgEl = doc.createElement("img");
@@ -3525,14 +3666,42 @@
                     onSubmit: function (ev) {
                       ev.preventDefault();
                       var nextDob = String(st.certImageModal.dobDraft || "").trim() || "--";
-                      self.generateAndShowCertImage(Object.assign({}, st.certImageModal, { birthDate: nextDob }));
+                      var nextFn = String(st.certImageModal.fnDraft || "").trim().replace(/\s*;\s*/g, "\n");
+                      var nextCap = String(st.certImageModal.capDraft || "").trim();
+                      self.generateAndShowCertImage(Object.assign({}, st.certImageModal, {
+                        birthDate: nextDob,
+                        functionText: nextFn || st.certImageModal.functionText,
+                        capacityText: nextCap || st.certImageModal.capacityText
+                      }));
                     }
                   },
-                    React.createElement("label", { className: "adm-label", style: { whiteSpace: "nowrap" } }, "Date of Birth"),
+                    React.createElement("input", {
+                      type: "text",
+                      className: "adm-input adm-cert-edit-input",
+                      title: "Function",
+                      placeholder: "Function (e.g. Radio Communications)",
+                      value: st.certImageModal.fnDraft || "",
+                      onChange: function (ev) {
+                        var v = ev.target.value;
+                        self.setState({ certImageModal: Object.assign({}, st.certImageModal, { fnDraft: v }) });
+                      }
+                    }),
+                    React.createElement("input", {
+                      type: "text",
+                      className: "adm-input adm-cert-edit-input",
+                      title: "Capacity",
+                      placeholder: "Capacity (e.g. GMDSS Radio Operator)",
+                      value: st.certImageModal.capDraft || "",
+                      onChange: function (ev) {
+                        var v = ev.target.value;
+                        self.setState({ certImageModal: Object.assign({}, st.certImageModal, { capDraft: v }) });
+                      }
+                    }),
                     React.createElement("input", {
                       type: "text",
                       className: "adm-input adm-cert-dob-input",
-                      placeholder: "e.g. August 15, 1994",
+                      title: "Date of Birth",
+                      placeholder: "DOB (e.g. Feb 18, 1983)",
                       value: st.certImageModal.dobDraft || "",
                       onChange: function (ev) {
                         var v = ev.target.value;

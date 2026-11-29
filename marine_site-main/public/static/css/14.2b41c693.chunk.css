@@ -2004,7 +2004,13 @@
   flex-wrap: wrap;
 }
 .adm-cert-dob-input {
-  width: 170px !important;
+  width: 155px !important;
+  height: 28px !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+}
+.adm-cert-edit-input {
+  width: 175px !important;
   height: 28px !important;
   padding: 3px 8px !important;
   font-size: 12px !important;
