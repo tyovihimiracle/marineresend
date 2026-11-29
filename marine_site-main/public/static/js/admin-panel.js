@@ -253,18 +253,18 @@
   }
 
   function drawParchmentPaper(ctx, W, H) {
-    // Base warm cream-parchment paper fill matched to authentic MARINA certificate stock
-    var baseGrad = ctx.createRadialGradient(W * 0.48, H * 0.42, W * 0.12, W * 0.5, H * 0.5, H * 0.78);
-    baseGrad.addColorStop(0, "#f2ebd2");
-    baseGrad.addColorStop(0.55, "#ede5c8");
-    baseGrad.addColorStop(1, "#e5dcba");
+    // Crisp, bright Concord cream-buff certificate paper tone
+    var baseGrad = ctx.createRadialGradient(W * 0.48, H * 0.42, W * 0.14, W * 0.5, H * 0.5, H * 0.80);
+    baseGrad.addColorStop(0, "#f0e8cc");
+    baseGrad.addColorStop(0.6, "#ede4c5");
+    baseGrad.addColorStop(1, "#e8debb");
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle organic mottled parchment fiber pattern
+    // Subtle ultra-fine Concord laid-paper micro-texture
     var tile = document.createElement("canvas");
-    tile.width = 256;
-    tile.height = 256;
+    tile.width = 180;
+    tile.height = 180;
     var tctx = tile.getContext("2d");
     if (tctx) {
       var seed = 41927;
@@ -272,13 +272,13 @@
         seed = (seed * 1664525 + 1013904223) >>> 0;
         return seed / 4294967296;
       };
-      for (var i = 0; i < 420; i++) {
-        var bx = rand() * 256;
-        var by = rand() * 256;
-        var br = 12 + rand() * 44;
-        var warm = rand() > 0.45;
-        var rg = tctx.createRadialGradient(bx, by, 1, bx, by, br);
-        rg.addColorStop(0, warm ? "rgba(182, 162, 108, 0.032)" : "rgba(255, 250, 232, 0.038)");
+      for (var i = 0; i < 320; i++) {
+        var bx = rand() * 180;
+        var by = rand() * 180;
+        var br = 8 + rand() * 26;
+        var warm = rand() > 0.48;
+        var rg = tctx.createRadialGradient(bx, by, 0.5, bx, by, br);
+        rg.addColorStop(0, warm ? "rgba(186, 166, 112, 0.015)" : "rgba(255, 252, 238, 0.018)");
         rg.addColorStop(1, "rgba(235, 226, 196, 0)");
         tctx.fillStyle = rg;
         tctx.beginPath();
@@ -328,24 +328,27 @@
   }
 
   function renderMarinaCertificateCanvasPng(certData) {
+    var SCALE = 1.5; // 2481 x 3509 px (true 300 DPI A4 print sharpness)
     var W = 1654;
     var H = 2339;
     var MARGIN_X = 216;
     var CONTENT_W = W - MARGIN_X * 2;
-    var INK = "#1c1914";
-    var INK_DARK = "#14120e";
-    var BORDER = "#1c1914";
-    var FONT_STACK = '"Helvetica Neue", Arial, Helvetica, sans-serif';
+    var INK = "#0a0a0a";
+    var INK_DARK = "#000000";
+    var BORDER = "#000000";
+    var FONT_STACK = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
 
     var stcw = resolveCertStcwInfo(certData);
 
-    var crestUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHILIPPINES_CREST_SVG);
+    var crestPrimaryUrl = "/static/media/ph-coat-of-arms.svg";
+    var crestFallbackUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHILIPPINES_CREST_SVG);
     var sigUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
-    var logoUrl = window.__MARINA_LOGO__ || "/static/media/marina-logo.png";
+    var logoPrimaryUrl = "/static/media/marina-seal.svg";
+    var logoFallbackUrl = window.__MARINA_LOGO__ || "/static/media/marina-logo.png";
 
     return Promise.all([
-      loadCanvasImage(crestUrl),
-      loadCanvasImage(logoUrl),
+      loadCanvasImage(crestPrimaryUrl).then(function (img) { return img || loadCanvasImage(crestFallbackUrl); }),
+      loadCanvasImage(logoPrimaryUrl).then(function (img) { return img || loadCanvasImage(logoFallbackUrl); }),
       loadCanvasImage(sigUrl),
       loadCanvasImage(certData.qrDataUrl || ""),
       loadCanvasImage(certData.photo || "")
@@ -357,23 +360,27 @@
       var photoImg = imgs[4];
 
       var canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = Math.round(W * SCALE);
+      canvas.height = Math.round(H * SCALE);
       var ctx = canvas.getContext("2d");
+      ctx.scale(SCALE, SCALE);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
-      // Warm cream textured parchment stock
+      // Sharp Concord cream certificate paper
       drawParchmentPaper(ctx, W, H);
 
-      var y = 124;
+      var y = 114;
 
-      // 1. Philippines Coat of Arms Crest
+      // 1. Official Coat of Arms of the Philippines SVG Crest
       if (crestImg) {
         var crestW = 148;
-        var crestH = 158;
+        var crestRatio = (crestImg.height && crestImg.width) ? (crestImg.height / crestImg.width) : 1.108;
+        var crestH = Math.round(crestW * crestRatio);
         ctx.drawImage(crestImg, (W - crestW) / 2, y, crestW, crestH);
-        y += crestH + 20;
+        y += crestH + 26;
       } else {
-        y += 160;
+        y += 172;
       }
 
       // 2. Republic & Convention Header
@@ -381,7 +388,7 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
 
-      ctx.font = "700 25px " + FONT_STACK;
+      ctx.font = "700 25.5px " + FONT_STACK;
       ctx.fillText("REPUBLIC OF THE PHILIPPINES", W / 2, y);
       y += 52;
 
@@ -391,11 +398,11 @@
       ctx.fillText("CONVENTION ON STANDARDS OF TRAINING, CERTIFICATION AND WATCHKEEPING", W / 2, y);
       y += 30;
       ctx.fillText("FOR SEAFARERS, 1978, AS AMENDED", W / 2, y);
-      y += 68;
+      y += 66;
 
       // 3. Lead-in & Holder Name
       ctx.fillStyle = INK;
-      ctx.font = "400 24px " + FONT_STACK;
+      ctx.font = "500 24px " + FONT_STACK;
       ctx.fillText("The Government of the Republic of the Philippines,", W / 2, y);
       y += 30;
       ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, y);
@@ -411,12 +418,12 @@
       ctx.fillText(fullName, W / 2, y);
       var nameW = ctx.measureText(fullName).width;
       ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 3.0;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo((W - nameW) / 2, y + 6);
       ctx.lineTo((W + nameW) / 2, y + 6);
       ctx.stroke();
-      y += 58;
+      y += 56;
 
       // 4. Qualification Paragraph
       var regRaw = String(stcw.regulationNo || "II/1").trim();
@@ -425,7 +432,7 @@
 
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 23.5px " + FONT_STACK;
+      ctx.font = "500 23.5px " + FONT_STACK;
       var qualLines = wrapCanvasLines(ctx, [qualText], CONTENT_W);
       for (var q = 0; q < qualLines.length; q++) {
         ctx.fillText(qualLines[q], MARGIN_X, y);
@@ -448,7 +455,7 @@
       var t1BodyH = Math.max(255, maxT1Lines * 36 + 100);
 
       ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.strokeRect(MARGIN_X, y, CONTENT_W, t1HeadH + t1BodyH);
       ctx.beginPath();
       ctx.moveTo(MARGIN_X, y + t1HeadH);
@@ -460,8 +467,8 @@
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.fillStyle = INK;
-      ctx.font = "400 22.5px " + FONT_STACK;
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "500 22.5px " + FONT_STACK;
       ctx.fillText("FUNCTION", MARGIN_X + t1Col1 / 2, y + 36);
       ctx.fillText("LEVEL", MARGIN_X + t1Col1 + t1Col2 / 2, y + 36);
       ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + 36);
@@ -475,7 +482,7 @@
       };
 
       ctx.fillStyle = INK_DARK;
-      ctx.font = "700 23px " + FONT_STACK;
+      ctx.font = "700 23.5px " + FONT_STACK;
       drawCenteredBlock(fnLines, MARGIN_X + t1Col1 / 2, y + t1HeadH, t1BodyH, 32);
       drawCenteredBlock(lvlLines, MARGIN_X + t1Col1 + t1Col2 / 2, y + t1HeadH, t1BodyH, 32);
       drawCenteredBlock(lim1Lines, MARGIN_X + t1Col1 + t1Col2 + t1Col3 / 2, y + t1HeadH, t1BodyH, isDualNone1 ? 46 : 36);
@@ -485,7 +492,7 @@
       // 6. Capacity Lead-in Paragraph
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 23.5px " + FONT_STACK;
+      ctx.font = "500 23.5px " + FONT_STACK;
       var capLeadLines = wrapCanvasLines(ctx, [
         "The lawful holder of this certificate may serve in the following capacity or capacities specified in the applicable safe manning requirements of the Administration:"
       ], CONTENT_W);
@@ -508,7 +515,7 @@
       var t2BodyH = Math.max(206, maxT2Lines * 36 + 88);
 
       ctx.strokeStyle = BORDER;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.strokeRect(MARGIN_X, y, CONTENT_W, t2HeadH + t2BodyH);
       ctx.beginPath();
       ctx.moveTo(MARGIN_X, y + t2HeadH);
@@ -518,48 +525,46 @@
       ctx.stroke();
 
       ctx.textAlign = "center";
-      ctx.fillStyle = INK;
-      ctx.font = "400 22.5px " + FONT_STACK;
+      ctx.fillStyle = INK_DARK;
+      ctx.font = "500 22.5px " + FONT_STACK;
       ctx.fillText("CAPACITY", MARGIN_X + t2Col1 / 2, y + 35);
       ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + t2Col1 + t2Col2 / 2, y + 35);
 
       ctx.fillStyle = INK_DARK;
-      ctx.font = "700 23px " + FONT_STACK;
+      ctx.font = "700 23.5px " + FONT_STACK;
       drawCenteredBlock(capLines, MARGIN_X + t2Col1 / 2, y + t2HeadH, t2BodyH, 32);
       drawCenteredBlock(lim2Lines, MARGIN_X + t2Col1 + t2Col2 / 2, y + t2HeadH, t2BodyH, isDualNone2 ? 46 : 36);
 
       y += t2HeadH + t2BodyH + 46;
 
-      // 8. MARINA Seal (Left) + Blue Administrator Signature (Right)
+      // 8. Official Crisp MARINA Vector Shield (Left) + Blue Administrator Signature (Right)
       var logoCenterX = MARGIN_X + Math.round(CONTENT_W * 0.22);
       if (logoImg) {
-        var mW = 136;
-        var mH = Math.round((logoImg.height / (logoImg.width || 1)) * mW);
-        ctx.save();
-        ctx.globalCompositeOperation = "multiply";
-        ctx.drawImage(logoImg, logoCenterX - mW / 2, y + 16, mW, mH);
-        ctx.restore();
+        var mW = 128;
+        var mRatio = (logoImg.height && logoImg.width) ? (logoImg.height / logoImg.width) : 1.25;
+        var mH = Math.round(mW * mRatio);
+        ctx.drawImage(logoImg, logoCenterX - mW / 2, y + 14, mW, mH);
       }
 
       var sigCenterX = MARGIN_X + Math.round(CONTENT_W * 0.745);
       var sigY = y + 84;
       ctx.textAlign = "center";
       ctx.fillStyle = INK_DARK;
-      ctx.font = "700 21.5px " + FONT_STACK;
+      ctx.font = "700 22px " + FONT_STACK;
       ctx.fillText("Atty. HERNANI N. FABIA", sigCenterX, sigY);
       ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.moveTo(sigCenterX - 146, sigY + 11);
       ctx.lineTo(sigCenterX + 146, sigY + 11);
       ctx.stroke();
 
       ctx.fillStyle = INK;
-      ctx.font = "400 20.5px " + FONT_STACK;
+      ctx.font = "500 20.5px " + FONT_STACK;
       ctx.fillText("Administrator", sigCenterX, sigY + 38);
       ctx.font = "700 21px " + FONT_STACK;
       ctx.fillText("MARITIME INDUSTRY AUTHORITY", sigCenterX, sigY + 66);
-      ctx.font = "400 18.5px " + FONT_STACK;
+      ctx.font = "500 18.5px " + FONT_STACK;
       ctx.fillText("Bonifacio Drive corner 20th Street,", sigCenterX, sigY + 91);
       ctx.fillText("Port Area, Manila, 1018 Philippines", sigCenterX, sigY + 114);
 
@@ -572,7 +577,7 @@
       // 9. Shipboard Original Copy Notice + Site Verify URL
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 22px " + FONT_STACK;
+      ctx.font = "500 22px " + FONT_STACK;
       var noticeLines = wrapCanvasLines(ctx, [
         "This certificate must be kept available in its original form on board the ship on which the lawful holder is serving as required under regulation 1/2, paragraph 11 of the convention."
       ], CONTENT_W);
@@ -601,7 +606,7 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = INK_DARK;
-        ctx.font = "700 32px " + FONT_STACK;
+        ctx.font = "700 32.5px " + FONT_STACK;
         ctx.fillText("SN: " + serialStr, 0, 0);
         ctx.restore();
       }
@@ -623,11 +628,11 @@
       for (var rIdx = 0; rIdx < metaRows.length; rIdx++) {
         var ry = rowsTop + rIdx * rowStep + 24;
         ctx.fillStyle = INK;
-        ctx.font = "400 22px " + FONT_STACK;
+        ctx.font = "500 22px " + FONT_STACK;
         ctx.fillText(metaRows[rIdx].label, labelX, ry);
         ctx.fillText(":", colonX, ry);
         ctx.fillStyle = INK_DARK;
-        ctx.font = "700 22.5px " + FONT_STACK;
+        ctx.font = "700 23px " + FONT_STACK;
         var valTxt = String(metaRows[rIdx].val || "--");
         while (ctx.measureText(valTxt).width > (valLineEndX - valX - 6) && parseInt(ctx.font, 10) > 16) {
           var vSz = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
@@ -635,14 +640,14 @@
         }
         ctx.fillText(valTxt, valX, ry);
         ctx.strokeStyle = INK_DARK;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(valX, ry + 8);
         ctx.lineTo(valLineEndX, ry + 8);
         ctx.stroke();
       }
 
-      // Crisp QR Code blended onto warm parchment stock
+      // Crisp QR Code blended cleanly onto sharp Concord paper
       var qrSize = 204;
       var qrX = MARGIN_X + 648;
       var qrY = rowsTop + 2;
@@ -653,12 +658,12 @@
         ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
         ctx.restore();
       } else {
-        ctx.strokeStyle = "#94a3b8";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 1.8;
         ctx.strokeRect(qrX, qrY, qrSize, qrSize);
         ctx.textAlign = "center";
-        ctx.fillStyle = "#64748b";
-        ctx.font = "500 18px " + FONT_STACK;
+        ctx.fillStyle = "#475569";
+        ctx.font = "600 18px " + FONT_STACK;
         ctx.fillText("QR Code", qrX + qrSize / 2, qrY + qrSize / 2);
       }
 
@@ -680,11 +685,10 @@
         ctx.drawImage(photoImg, dx, dy, dw, dh);
         ctx.restore();
       } else {
-        // Clean neutral passport silhouette if officer has no uploaded photo yet
         ctx.fillStyle = "#f4efe0";
         ctx.fillRect(photoX, photoY, photoW, photoH);
         ctx.strokeStyle = "#b8ae8e";
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         ctx.strokeRect(photoX, photoY, photoW, photoH);
         ctx.fillStyle = "#94a3b8";
         ctx.beginPath();
@@ -699,12 +703,12 @@
       var sigLineY = rowsTop + rowStep * 4 + 90;
       ctx.textAlign = "left";
       ctx.fillStyle = INK;
-      ctx.font = "400 19.5px " + FONT_STACK;
+      ctx.font = "500 19.5px " + FONT_STACK;
       var sigLabel = "Signature of the holder of the certificate:";
       ctx.fillText(sigLabel, MARGIN_X, sigLineY);
       var sigLabelW = ctx.measureText(sigLabel).width;
       ctx.strokeStyle = INK_DARK;
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(MARGIN_X + sigLabelW + 10, sigLineY + 2);
       ctx.lineTo(MARGIN_X + sigLabelW + 306, sigLineY + 2);

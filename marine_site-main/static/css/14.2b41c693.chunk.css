@@ -1978,7 +1978,7 @@
   flex-shrink: 0;
 }
 .adm-cert-modal-box {
-  max-width: 820px;
+  max-width: 920px;
 }
 .adm-cert-toolbar {
   display: flex;
@@ -2023,17 +2023,18 @@
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  max-height: 70vh;
+  max-height: 74vh;
   overflow: auto;
 }
 .adm-cert-sheet-img {
   width: 100%;
-  max-width: 680px;
+  max-width: 820px;
   height: auto;
   display: block;
-  background: #ffffff;
+  background: #efe7cb;
   border: 1px solid #cbd5e1;
   box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14);
+  image-rendering: -webkit-optimize-contrast;
 }
 
 @media (max-width: 991.98px) {
