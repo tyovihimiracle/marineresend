@@ -3,7 +3,6 @@
   "framework": "vite",
   "buildCommand": "npx vite build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
   "functions": {
     "api/index.ts": {
       "maxDuration": 30
@@ -63,6 +62,6 @@
     { "source": "/reset-password/:path*", "destination": "/index.html" },
     { "source": "/main", "destination": "/index.html" },
     { "source": "/main/:path*", "destination": "/index.html" },
-    { "source": "/:path((?!api/|ste/|pub/|static/|assets/|officer_image/|auth$|activate-account$|.*\\.).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|ste/|pub/|static/|assets/|officer_image/|auth$|activate-account$|.*\\..*).*)", "destination": "/index.html" }
   ]
 }
