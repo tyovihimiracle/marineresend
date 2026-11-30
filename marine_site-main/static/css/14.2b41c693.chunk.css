@@ -2033,9 +2033,11 @@
   height: auto;
   display: block;
   margin: 0 auto;
-  background: #efe7ca;
+  background: #f7ecc3;
   border: 1px solid #cbd5e1;
   box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14);
+  text-rendering: geometricPrecision;
+  shape-rendering: geometricPrecision;
 }
 
 @media (max-width: 991.98px) {
@@ -2104,6 +2106,9 @@
   .adm-qr-form-strip {
     flex-direction: column;
     align-items: flex-start;
+  }
+  .adm-cert-stage {
+    padding: 6px;
   }
 }
 

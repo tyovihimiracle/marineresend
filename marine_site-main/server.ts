@@ -47,6 +47,32 @@ function supabaseNotConfiguredError() {
   };
 }
 
+function resolveOfficerPhotoUrl(candidates: Array<unknown>, serialNumber?: string): string {
+  const officerDir = path.join(BASE_DIR, 'officer_image');
+  for (const raw of candidates) {
+    const val = String(raw || '').trim();
+    if (!val || val === '--' || val === '-' || /\/officer_image\/adamu\.png$/i.test(val)) continue;
+    if (val.startsWith('/officer_image/')) {
+      const relFile = val.replace(/^\/officer_image\//, '').split('?')[0];
+      if (relFile && fs.existsSync(path.join(officerDir, relFile))) {
+        return val;
+      }
+      continue;
+    }
+    return val;
+  }
+  const cleanSerial = String(serialNumber || '').trim();
+  if (cleanSerial) {
+    for (const ext of ['.jpg', '.jpeg', '.png', '.webp']) {
+      const candidateFile = cleanSerial + ext;
+      if (fs.existsSync(path.join(officerDir, candidateFile))) {
+        return `/officer_image/${candidateFile}`;
+      }
+    }
+  }
+  return '';
+}
+
 function escapeEmailHtml(input: string): string {
   return String(input || '')
     .replace(/&/g, '&amp;')
@@ -885,7 +911,7 @@ async function fetchFromSupabase(identifier: string, _verificationType?: string)
       const serialVal = String(p.serial_no || p.serial_number || p.certificate_no || clean).trim();
       const certNoVal = String(p.certificate_no || p.certificate_number || serialVal).trim();
       const certTitle = String(p.name || p.title_of_certificate || p.type || 'Certificate').trim();
-      const ownerPhoto = String(owner?.photo || p.photo || '/officer_image/adamu.png').trim();
+      const ownerPhoto = resolveOfficerPhotoUrl([owner?.photo, p.photo, p.image_url, p.document_url], serialVal);
       const rawLim = String(p.limitation || '').trim();
       const limArr = rawLim && rawLim.toUpperCase() !== 'NONE' ? [rawLim] : [];
 
@@ -1056,9 +1082,9 @@ async function buildCertificatePayloadAsync(serialNumber: string, verificationTy
       expiry_date: doc.expiry_date || doc.date_expiry || doc.dateExpiry || '',
       date_expiry: doc.expiry_date || doc.date_expiry || doc.dateExpiry || '',
       revalidation_date: doc.revalidation_date || doc.date_revalidation || '',
-      document_url: doc.document_url || doc.image_url || '/officer_image/adamu.png',
-      image_url: doc.image_url || doc.document_url || '/officer_image/adamu.png',
-      photo: doc.image_url || doc.document_url || '/officer_image/adamu.png',
+      document_url: resolveOfficerPhotoUrl([doc.document_url, doc.image_url, doc.photo], doc.serial_number || doc.certificate_no || serialNumber),
+      image_url: resolveOfficerPhotoUrl([doc.image_url, doc.document_url, doc.photo], doc.serial_number || doc.certificate_no || serialNumber),
+      photo: resolveOfficerPhotoUrl([doc.photo, doc.image_url, doc.document_url], doc.serial_number || doc.certificate_no || serialNumber),
       qr_code: buildSiteCertificateQrUrl(doc.serial_number || doc.certificate_no || serialNumber) || doc.qr_code || '/static/media/sample-certificate.svg',
       remarks: doc.remarks || 'Verified Record',
       limitations: limitations,
@@ -3293,7 +3319,7 @@ app.get('/api/admin/certificates', async (req: Request, res: Response) => {
       return {
         ...c,
         birth_date: birthDate,
-        photo: c.photo || c.image_url || c.document_url || matchedUser?.photo || '/officer_image/adamu.png',
+        photo: resolveOfficerPhotoUrl([c.photo, c.image_url, c.document_url, matchedUser?.photo], serialVal),
         qr_url: qrAssets.qr_url,
         qr_data_url: qrAssets.qr_data_url,
       };
@@ -3355,7 +3381,7 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
 
   const parts = fullName.split(/\s+/).filter(Boolean);
   const certNo = String(d.certificate_no || d.certificate_number || serialNumber).trim().toUpperCase();
-  const photoVal = String(d.photo || d.image_url || d.document_url || '/officer_image/adamu.png').trim();
+  const photoVal = resolveOfficerPhotoUrl([d.photo, d.image_url, d.document_url], serialNumber);
   const titleVal = String(d.title_of_certificate || d.function_name || '').trim();
   const funcVal = String(d.function_name || d.title_of_certificate || '').trim();
   const now = new Date().toISOString();
@@ -3872,6 +3898,9 @@ app.post('/api/sirb/verify', handleCertificateVerification);
 
 // Static assets routes (serve primary BASE_DIR/static before public)
 app.use('/officer_image', express.static(path.join(BASE_DIR, 'officer_image')));
+app.use('/officer_image', (_req: Request, res: Response) => {
+  res.status(404).end();
+});
 app.use('/static', express.static(path.join(BASE_DIR, 'static'), {
   setHeaders: (res, filePath) => {
     if (filePath.includes('.chunk.js') || filePath.includes('.chunk.css') || filePath.includes('browser-db-auth') || filePath.includes('admin-panel') || filePath.includes('logo-data')) {

@@ -100,7 +100,7 @@
     '<line x1="117" y1="91" x2="110" y2="98"/><line x1="90" y1="118" x2="83" y2="125"/>',
     '</g>',
     '<path d="M16 154 Q100 198 184 154 L189 172 Q100 215 11 172 Z" fill="#f1f5f9" stroke="#334155" stroke-width="3"/>',
-    '<text x="100" y="191" text-anchor="middle" font-family="Arial,sans-serif" font-size="11.5" font-weight="700" fill="#1e293b">REPUBLIKA NG PILIPINAS</text>',
+    '<text x="100" y="191" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="800" fill="#000000">REPUBLIKA NG PILIPINAS</text>',
     '</svg>'
   ].join("");
 
@@ -253,11 +253,14 @@
   }
 
   function drawParchmentPaper(ctx, W, H) {
-    // Fresh, clean Concord cream certificate paper matching reference tone
+    // Paint solid bright Concord cream first so backing store is never transparent or black
+    ctx.fillStyle = "#f7ecc3";
+    ctx.fillRect(0, 0, W, H);
+    // Subtle luminous sheen matching reference Concord certificate paper
     var baseGrad = ctx.createLinearGradient(0, 0, W, H);
-    baseGrad.addColorStop(0, "#f1ead0");
-    baseGrad.addColorStop(0.5, "#efe7ca");
-    baseGrad.addColorStop(1, "#ece3c2");
+    baseGrad.addColorStop(0, "#faf2d4");
+    baseGrad.addColorStop(0.5, "#f7ecc3");
+    baseGrad.addColorStop(1, "#f3e6b8");
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, W, H);
   }
@@ -267,27 +270,42 @@
   function srcToInlineDataUrl(src) {
     if (!src) return Promise.resolve("");
     var s = String(src).trim();
-    if (s.indexOf("data:") === 0) return Promise.resolve(s);
+    if (/\/officer_image\/adamu\.png$/i.test(s)) return Promise.resolve("");
+    if (s.indexOf("data:") === 0) {
+      return Promise.resolve(s.indexOf("data:image/") === 0 ? s : "");
+    }
     if (INLINE_ASSET_CACHE[s]) return Promise.resolve(INLINE_ASSET_CACHE[s]);
     if (!window.fetch || !window.FileReader) return Promise.resolve(s);
     return fetch(s, { credentials: "same-origin" })
       .then(function (resp) {
         if (!resp.ok) throw new Error("fetch failed");
+        var ctype = String((resp.headers && resp.headers.get && resp.headers.get("content-type")) || "").toLowerCase();
+        if (ctype && ctype.indexOf("image/") !== 0 && ctype.indexOf("application/octet-stream") !== 0) {
+          throw new Error("non-image response");
+        }
         return resp.blob();
       })
       .then(function (blob) {
+        var btype = String((blob && blob.type) || "").toLowerCase();
+        if (btype && btype.indexOf("image/") !== 0 && btype.indexOf("application/octet-stream") !== 0) {
+          return "";
+        }
         return new Promise(function (resolve) {
           var fr = new FileReader();
           fr.onload = function () {
-            var res = (fr && typeof fr.result === "string") ? fr.result : s;
-            if (res.indexOf("data:") === 0) INLINE_ASSET_CACHE[s] = res;
-            resolve(res);
+            var res = (fr && typeof fr.result === "string") ? fr.result : "";
+            if (res.indexOf("data:image/") === 0) {
+              INLINE_ASSET_CACHE[s] = res;
+              resolve(res);
+            } else {
+              resolve("");
+            }
           };
-          fr.onerror = function () { resolve(s); };
+          fr.onerror = function () { resolve(""); };
           fr.readAsDataURL(blob);
         });
       })
-      .catch(function () { return s; });
+      .catch(function () { return ""; });
   }
 
   function dataUrlToBlob(dataUrl) {
@@ -380,7 +398,39 @@
           if (!cx) return src;
           cx.imageSmoothingEnabled = !transparentWhite;
           if (!transparentWhite) cx.imageSmoothingQuality = "high";
-          cx.drawImage(img, 0, 0, w, h);
+          if (!transparentWhite && img.width > w * 2.2 && img.height > h * 2.2) {
+            var stepW = Math.round(img.width * 0.5);
+            var stepH = Math.round(img.height * 0.5);
+            var stepCanvas = document.createElement("canvas");
+            stepCanvas.width = stepW;
+            stepCanvas.height = stepH;
+            var stepCtx = stepCanvas.getContext("2d");
+            if (stepCtx) {
+              stepCtx.imageSmoothingEnabled = true;
+              stepCtx.imageSmoothingQuality = "high";
+              stepCtx.drawImage(img, 0, 0, stepW, stepH);
+              while (stepW * 0.5 > w * 1.4 && stepH * 0.5 > h * 1.4) {
+                var nextW = Math.round(stepW * 0.5);
+                var nextH = Math.round(stepH * 0.5);
+                var nextCanvas = document.createElement("canvas");
+                nextCanvas.width = nextW;
+                nextCanvas.height = nextH;
+                var nextCtx = nextCanvas.getContext("2d");
+                if (!nextCtx) break;
+                nextCtx.imageSmoothingEnabled = true;
+                nextCtx.imageSmoothingQuality = "high";
+                nextCtx.drawImage(stepCanvas, 0, 0, stepW, stepH, 0, 0, nextW, nextH);
+                stepCanvas = nextCanvas;
+                stepW = nextW;
+                stepH = nextH;
+              }
+              cx.drawImage(stepCanvas, 0, 0, stepW, stepH, 0, 0, w, h);
+            } else {
+              cx.drawImage(img, 0, 0, w, h);
+            }
+          } else {
+            cx.drawImage(img, 0, 0, w, h);
+          }
           if (transparentWhite) {
             var imgData = cx.getImageData(0, 0, w, h);
             var d = imgData.data;
@@ -398,6 +448,296 @@
           }
         } catch (_) {}
         return src;
+      });
+  }
+
+  var STRIPPED_PHOTO_SET = {};
+
+  function getPhotoCacheTag(src) {
+    var s = String(src || "");
+    if (!s) return "";
+    return s.length + ":" + s.slice(0, 72) + ":" + s.slice(-48);
+  }
+
+  function stripPassportPhotoBgToDataUrl(src, maxW) {
+    if (!src) return Promise.resolve("");
+    var rawStr = String(src).trim();
+    if (!rawStr || /\/officer_image\/adamu\.png$/i.test(rawStr) || rawStr.indexOf("data:text/") === 0) {
+      return Promise.resolve("");
+    }
+    var srcTag = getPhotoCacheTag(rawStr);
+    if (STRIPPED_PHOTO_SET[srcTag]) return Promise.resolve(rawStr);
+    var wLimit = maxW || 492;
+    var cacheKey = "photobg4:" + wLimit + ":" + srcTag;
+    if (INLINE_ASSET_CACHE[cacheKey]) return Promise.resolve(INLINE_ASSET_CACHE[cacheKey]);
+    return srcToInlineDataUrl(rawStr)
+      .then(function (inlined) {
+        if (!inlined || inlined.indexOf("data:text/") === 0) return "";
+        var inlinedTag = getPhotoCacheTag(inlined);
+        if (STRIPPED_PHOTO_SET[inlinedTag]) {
+          INLINE_ASSET_CACHE[cacheKey] = inlined;
+          return inlined;
+        }
+        return loadCanvasImage(inlined).then(function (img) {
+          if (!img || !img.width || !img.height) {
+            return (inlined.indexOf("data:image/") === 0) ? inlined : "";
+          }
+          try {
+            var w = Math.min(wLimit, img.width);
+            var h = Math.max(1, Math.round((img.height / img.width) * w));
+            var c = document.createElement("canvas");
+            c.width = w;
+            c.height = h;
+            var cx = c.getContext("2d");
+            if (!cx) return inlined;
+            cx.imageSmoothingEnabled = true;
+            cx.imageSmoothingQuality = "high";
+            cx.drawImage(img, 0, 0, w, h);
+
+            var imgData = cx.getImageData(0, 0, w, h);
+            var d = imgData.data;
+            var total = w * h;
+
+            var topSamplePts = [
+              [Math.min(w - 1, 2), Math.min(h - 1, 2)],
+              [Math.max(0, w - 3), Math.min(h - 1, 2)],
+              [Math.floor(w * 0.14), Math.min(h - 1, 2)],
+              [Math.floor(w * 0.86), Math.min(h - 1, 2)],
+              [Math.min(w - 1, 2), Math.floor(h * 0.18)],
+              [Math.max(0, w - 3), Math.floor(h * 0.18)],
+              [Math.min(w - 1, 2), Math.floor(h * 0.34)],
+              [Math.max(0, w - 3), Math.floor(h * 0.34)]
+            ];
+
+            var transparentCorners = 0;
+            var sumR = 0, sumG = 0, sumB = 0, lightCount = 0;
+            for (var si = 0; si < topSamplePts.length; si++) {
+              var sx0 = topSamplePts[si][0];
+              var sy0 = topSamplePts[si][1];
+              var sp = (sy0 * w + sx0) * 4;
+              var sa = d[sp + 3];
+              if (sa < 128) {
+                transparentCorners++;
+              } else {
+                var sr = d[sp], sg = d[sp + 1], sb = d[sp + 2];
+                var sLuma = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+                if (sLuma >= 175) {
+                  sumR += sr;
+                  sumG += sg;
+                  sumB += sb;
+                  lightCount++;
+                }
+              }
+            }
+
+            var botMidAlpha = d[((h - 1) * w + Math.floor(w * 0.5)) * 4 + 3];
+            if (transparentCorners >= 2 && botMidAlpha < 48) {
+              STRIPPED_PHOTO_SET[inlinedTag] = true;
+              INLINE_ASSET_CACHE[cacheKey] = inlined;
+              return inlined;
+            }
+
+            var bgMask = new Uint8Array(total);
+            if (transparentCorners >= 2) {
+              for (var ap = 0; ap < total; ap++) {
+                if (d[ap * 4 + 3] < 48) bgMask[ap] = 1;
+              }
+            } else if (lightCount >= 5) {
+              var bgR = sumR / lightCount;
+              var bgG = sumG / lightCount;
+              var bgB = sumB / lightCount;
+
+              var agreeCount = 0;
+              for (var ai = 0; ai < topSamplePts.length; ai++) {
+                var apOff = (topSamplePts[ai][1] * w + topSamplePts[ai][0]) * 4;
+                var adr = d[apOff] - bgR;
+                var adg = d[apOff + 1] - bgG;
+                var adb = d[apOff + 2] - bgB;
+                if (adr * adr + adg * adg + adb * adb <= 32 * 32) agreeCount++;
+              }
+
+              if (agreeCount >= 5) {
+                var bgBlueShift = bgB - bgR;
+                var bgSat = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
+                var bgMin = Math.min(bgR, bgG, bgB);
+                var upperY = Math.floor(h * 0.56);
+                var maxDistSqUpper = 30 * 30;
+                var maxDistSqLower = 12 * 12;
+                var lowerMaxSat = Math.max(8, bgSat + 5);
+                var lowerMinCh = Math.max(190, bgMin - 12);
+
+                var isBgAt = function (pIdx, yPos) {
+                  var o = pIdx * 4;
+                  var r = d[o], g = d[o + 1], b = d[o + 2], a = d[o + 3];
+                  if (a < 128) return true;
+                  var dr = r - bgR, dg = g - bgG, db = b - bgB;
+                  var distSq = dr * dr + dg * dg + db * db;
+                  var mn = Math.min(r, g, b);
+                  var mx = Math.max(r, g, b);
+                  if (yPos < upperY) {
+                    return distSq <= maxDistSqUpper && (mx - mn) <= 22 && mn >= 180;
+                  }
+                  return distSq <= maxDistSqLower && (mx - mn) <= lowerMaxSat && ((b - r) - bgBlueShift) <= 3 && mn >= lowerMinCh;
+                };
+
+                var queue = new Int32Array(total);
+                var qHead = 0;
+                var qTail = 0;
+
+                for (var x = 0; x < w; x++) {
+                  if (isBgAt(x, 0)) {
+                    bgMask[x] = 1;
+                    queue[qTail++] = x;
+                  }
+                }
+                var sideXs = [0, w - 1];
+                var sideLimitY = Math.floor(h * 0.80);
+                for (var sx = 0; sx < sideXs.length; sx++) {
+                  var ex = sideXs[sx];
+                  for (var ey = 1; ey < sideLimitY; ey++) {
+                    var eIdx = ey * w + ex;
+                    if (!isBgAt(eIdx, ey)) break;
+                    if (!bgMask[eIdx]) {
+                      bgMask[eIdx] = 1;
+                      queue[qTail++] = eIdx;
+                    }
+                  }
+                }
+
+                var shirtGuardY = Math.floor(h * 0.80);
+                var shirtMinX = Math.floor(w * 0.12);
+                var shirtMaxX = Math.floor(w * 0.88);
+
+                while (qHead < qTail) {
+                  var cur = queue[qHead++];
+                  var cxp = cur % w;
+                  var cyp = (cur - cxp) / w;
+
+                  if (cxp > 0) {
+                    var li = cur - 1;
+                    if (!bgMask[li] && !(cyp >= shirtGuardY && (cxp - 1) >= shirtMinX && (cxp - 1) <= shirtMaxX) && isBgAt(li, cyp)) {
+                      bgMask[li] = 1;
+                      queue[qTail++] = li;
+                    }
+                  }
+                  if (cxp + 1 < w) {
+                    var ri = cur + 1;
+                    if (!bgMask[ri] && !(cyp >= shirtGuardY && (cxp + 1) >= shirtMinX && (cxp + 1) <= shirtMaxX) && isBgAt(ri, cyp)) {
+                      bgMask[ri] = 1;
+                      queue[qTail++] = ri;
+                    }
+                  }
+                  if (cyp > 0) {
+                    var ui = cur - w;
+                    if (!bgMask[ui] && !((cyp - 1) >= shirtGuardY && cxp >= shirtMinX && cxp <= shirtMaxX) && isBgAt(ui, cyp - 1)) {
+                      bgMask[ui] = 1;
+                      queue[qTail++] = ui;
+                    }
+                  }
+                  if (cyp + 1 < h) {
+                    var di = cur + w;
+                    if (!bgMask[di] && !((cyp + 1) >= shirtGuardY && cxp >= shirtMinX && cxp <= shirtMaxX) && isBgAt(di, cyp + 1)) {
+                      bgMask[di] = 1;
+                      queue[qTail++] = di;
+                    }
+                  }
+                }
+              }
+            }
+
+            var distMap = new Uint8Array(total);
+            for (var d1 = 0; d1 < total; d1++) {
+              if (bgMask[d1]) continue;
+              var dx1 = d1 % w;
+              var dy1 = (d1 - dx1) / w;
+              if ((dx1 > 0 && bgMask[d1 - 1]) ||
+                  (dx1 + 1 < w && bgMask[d1 + 1]) ||
+                  (dy1 > 0 && bgMask[d1 - w]) ||
+                  (dy1 + 1 < h && bgMask[d1 + w])) {
+                distMap[d1] = 1;
+              }
+            }
+            for (var step = 2; step <= 4; step++) {
+              var prev = step - 1;
+              for (var dp = 0; dp < total; dp++) {
+                if (bgMask[dp] || distMap[dp]) continue;
+                var dpx = dp % w;
+                var dpy = (dp - dpx) / w;
+                if ((dpx > 0 && distMap[dp - 1] === prev) ||
+                    (dpx + 1 < w && distMap[dp + 1] === prev) ||
+                    (dpy > 0 && distMap[dp - w] === prev) ||
+                    (dpy + 1 < h && distMap[dp + w] === prev)) {
+                  distMap[dp] = step;
+                }
+              }
+            }
+
+            var botBand = Math.max(16, Math.round(h * 0.11));
+            var sideBand = Math.max(8, Math.round(w * 0.065));
+            var lowerFeatherY = Math.floor(h * 0.58);
+
+            for (var p = 0; p < total; p++) {
+              var off = p * 4;
+              if (bgMask[p]) {
+                d[off + 3] = 0;
+                continue;
+              }
+              var alphaF = d[off + 3] / 255;
+              if (alphaF <= 0) continue;
+
+              var pxX = p % w;
+              var pxY = (p - pxX) / w;
+              var pr = d[off], pg = d[off + 1], pb = d[off + 2];
+              var pMn = Math.min(pr, pg, pb);
+              var pMx = Math.max(pr, pg, pb);
+              var dm = distMap[p];
+
+              if (dm > 0) {
+                if (pxY >= lowerFeatherY) {
+                  var lowerWeights = [1, 0.22, 0.50, 0.78, 0.94];
+                  alphaF *= lowerWeights[dm] || 1;
+                } else {
+                  if (dm === 1) {
+                    if (pMn >= 180 && (pMx - pMn) <= 22) {
+                      alphaF *= 0.14;
+                      d[off] = Math.round(pr * 0.45 + 247 * 0.55);
+                      d[off + 1] = Math.round(pg * 0.45 + 236 * 0.55);
+                      d[off + 2] = Math.round(pb * 0.45 + 195 * 0.55);
+                    } else {
+                      alphaF *= 0.38;
+                    }
+                  } else if (dm === 2) {
+                    alphaF *= (pMn >= 205 && (pMx - pMn) <= 18) ? 0.54 : 0.76;
+                  } else if (dm === 3) {
+                    alphaF *= 0.94;
+                  }
+                }
+              }
+
+              var distBot = h - 1 - pxY;
+              if (distBot < botBand) {
+                var tb = Math.max(0, Math.min(1, distBot / botBand));
+                alphaF *= 0.5 * (1 - Math.cos(Math.PI * tb));
+              }
+              var distSide = Math.min(pxX, w - 1 - pxX);
+              if (distSide < sideBand) {
+                var ts = Math.max(0, Math.min(1, distSide / sideBand));
+                alphaF *= 0.5 * (1 - Math.cos(Math.PI * ts));
+              }
+
+              d[off + 3] = Math.max(0, Math.min(255, Math.round(alphaF * 255)));
+            }
+
+            cx.putImageData(imgData, 0, 0);
+            var outPng = c.toDataURL("image/png");
+            if (outPng && outPng.indexOf("data:image/png") === 0) {
+              STRIPPED_PHOTO_SET[getPhotoCacheTag(outPng)] = true;
+              INLINE_ASSET_CACHE[cacheKey] = outPng;
+              return outPng;
+            }
+          } catch (_) {}
+          return inlined;
+        });
       });
   }
 
@@ -426,20 +766,20 @@
     var H = 2339;
     var MARGIN_X = 192;
     var CONTENT_W = W - MARGIN_X * 2;
-    var INK = "#111111";
+    var INK = "#000000";
     var INK_DARK = "#000000";
     var BORDER = "#000000";
-    var FONT_STACK = '"Helvetica Neue", "Segoe UI", Arial, Helvetica, sans-serif';
+    var FONT_STACK = 'Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif';
     var stcw = resolveCertStcwInfo(certData);
 
     var mCanvas = document.createElement("canvas");
     var mCtx = mCanvas.getContext("2d");
 
-    var y = 98;
-    var crestW = 172;
+    var y = 84;
+    var crestW = 192;
     var crestH = Math.round(crestW * 1.108);
     var crestY = y;
-    y += crestH + 24;
+    y += crestH + 20;
 
     var repY = y;
     y += 52;
@@ -651,8 +991,8 @@
 
   function renderCertificateVectorReactSvg(React, certData) {
     var L = computeCertificateLayout(certData);
-    var crestUrl = "/static/media/ph-coat-of-arms.svg";
-    var sealUrl = "/static/media/marina-seal.svg";
+    var crestUrl = "/static/media/ph-coat-of-arms.svg?v=20261130c";
+    var sealUrl = "/static/media/marina-seal.svg?v=20261130c";
     var sigDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
 
     var svgBlockLines = function (lines, cx, boxTop, boxH, lineH, keyPrefix) {
@@ -676,17 +1016,12 @@
       xmlns: "http://www.w3.org/2000/svg",
       viewBox: "0 0 " + L.W + " " + L.H,
       className: "adm-cert-sheet-svg",
+      shapeRendering: "geometricPrecision",
+      textRendering: "geometricPrecision",
       role: "img",
       "aria-label": "MARINA Certificate - " + L.fullName
     },
-      React.createElement("defs", null,
-        React.createElement("linearGradient", { id: "marinaConcordPaper", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
-          React.createElement("stop", { offset: "0%", stopColor: "#f1ead0" }),
-          React.createElement("stop", { offset: "50%", stopColor: "#efe7ca" }),
-          React.createElement("stop", { offset: "100%", stopColor: "#ece3c2" })
-        )
-      ),
-      React.createElement("rect", { x: "0", y: "0", width: L.W, height: L.H, fill: "url(#marinaConcordPaper)" }),
+      React.createElement("rect", { x: "0", y: "0", width: L.W, height: L.H, fill: "#f7ecc3" }),
 
       React.createElement("image", {
         href: crestUrl,
@@ -717,11 +1052,11 @@
 
       React.createElement("text", {
         x: L.W / 2, y: L.leadY1, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "24", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "24", fontWeight: "500", fill: L.INK
       }, "The Government of the Republic of the Philippines,"),
       React.createElement("text", {
         x: L.W / 2, y: L.leadY2, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "24", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "24", fontWeight: "500", fill: L.INK
       }, "through the Maritime Industry Authority (MARINA), certifies that"),
 
       React.createElement("text", {
@@ -739,41 +1074,41 @@
           key: "ql-" + idx,
           x: L.MARGIN_X, y: L.qualStartY + idx * 31,
           textAnchor: "start",
-          fontFamily: L.FONT_STACK, fontSize: "23.5", fontWeight: "400", fill: L.INK
+          fontFamily: L.FONT_STACK, fontSize: "23.5", fontWeight: "500", fill: L.INK
         }, ln);
       }),
 
       // Table 1
       React.createElement("rect", {
         x: L.MARGIN_X, y: L.t1Top, width: L.CONTENT_W, height: L.t1HeadH + L.t1BodyH,
-        fill: "none", stroke: L.BORDER, strokeWidth: "2.2"
+        fill: "none", stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("line", {
         x1: L.MARGIN_X, y1: L.t1Top + L.t1HeadH,
         x2: L.MARGIN_X + L.CONTENT_W, y2: L.t1Top + L.t1HeadH,
-        stroke: L.BORDER, strokeWidth: "2.2"
+        stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("line", {
         x1: L.MARGIN_X + L.t1Col1, y1: L.t1Top,
         x2: L.MARGIN_X + L.t1Col1, y2: L.t1Top + L.t1HeadH + L.t1BodyH,
-        stroke: L.BORDER, strokeWidth: "2.2"
+        stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("line", {
         x1: L.MARGIN_X + L.t1Col1 + L.t1Col2, y1: L.t1Top,
         x2: L.MARGIN_X + L.t1Col1 + L.t1Col2, y2: L.t1Top + L.t1HeadH + L.t1BodyH,
-        stroke: L.BORDER, strokeWidth: "2.2"
+        stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("text", {
         x: L.MARGIN_X + L.t1Col1 / 2, y: L.t1Top + 36, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "400", fill: L.INK_DARK
+        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "600", fill: L.INK_DARK
       }, "FUNCTION"),
       React.createElement("text", {
         x: L.MARGIN_X + L.t1Col1 + L.t1Col2 / 2, y: L.t1Top + 36, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "400", fill: L.INK_DARK
+        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "600", fill: L.INK_DARK
       }, "LEVEL"),
       React.createElement("text", {
         x: L.MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, y: L.t1Top + 36, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "400", fill: L.INK_DARK
+        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "600", fill: L.INK_DARK
       }, "LIMITATIONS APPLYING (IF ANY)"),
 
       svgBlockLines(L.fnLines, L.MARGIN_X + L.t1Col1 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32, "fn"),
@@ -785,32 +1120,32 @@
           key: "cl-" + idx,
           x: L.MARGIN_X, y: L.capLeadStartY + idx * 31,
           textAnchor: "start",
-          fontFamily: L.FONT_STACK, fontSize: "23.5", fontWeight: "400", fill: L.INK
+          fontFamily: L.FONT_STACK, fontSize: "23.5", fontWeight: "500", fill: L.INK
         }, ln);
       }),
 
       // Table 2
       React.createElement("rect", {
         x: L.MARGIN_X, y: L.t2Top, width: L.CONTENT_W, height: L.t2HeadH + L.t2BodyH,
-        fill: "none", stroke: L.BORDER, strokeWidth: "2.2"
+        fill: "none", stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("line", {
         x1: L.MARGIN_X, y1: L.t2Top + L.t2HeadH,
         x2: L.MARGIN_X + L.CONTENT_W, y2: L.t2Top + L.t2HeadH,
-        stroke: L.BORDER, strokeWidth: "2.2"
+        stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("line", {
         x1: L.MARGIN_X + L.t2Col1, y1: L.t2Top,
         x2: L.MARGIN_X + L.t2Col1, y2: L.t2Top + L.t2HeadH + L.t2BodyH,
-        stroke: L.BORDER, strokeWidth: "2.2"
+        stroke: L.BORDER, strokeWidth: "2.4"
       }),
       React.createElement("text", {
         x: L.MARGIN_X + L.t2Col1 / 2, y: L.t2Top + 35, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "400", fill: L.INK_DARK
+        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "600", fill: L.INK_DARK
       }, "CAPACITY"),
       React.createElement("text", {
         x: L.MARGIN_X + L.t2Col1 + L.t2Col2 / 2, y: L.t2Top + 35, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "400", fill: L.INK_DARK
+        fontFamily: L.FONT_STACK, fontSize: "22.5", fontWeight: "600", fill: L.INK_DARK
       }, "LIMITATIONS APPLYING (IF ANY)"),
 
       svgBlockLines(L.capLines, L.MARGIN_X + L.t2Col1 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, 32, "cap"),
@@ -819,10 +1154,10 @@
       // MARINA Seal + Blue Signature Block
       React.createElement("image", {
         href: sealUrl,
-        x: L.logoCenterX - 68,
-        y: L.sigRowTop + 10,
-        width: 136,
-        height: 170,
+        x: L.logoCenterX - 73,
+        y: L.sigRowTop + 4,
+        width: 146,
+        height: 182,
         preserveAspectRatio: "xMidYMid meet"
       }),
 
@@ -837,7 +1172,7 @@
       }),
       React.createElement("text", {
         x: L.sigCenterX, y: L.sigY + 38, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "20.5", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "20.5", fontWeight: "500", fill: L.INK
       }, "Administrator"),
       React.createElement("text", {
         x: L.sigCenterX, y: L.sigY + 66, textAnchor: "middle",
@@ -845,11 +1180,11 @@
       }, "MARITIME INDUSTRY AUTHORITY"),
       React.createElement("text", {
         x: L.sigCenterX, y: L.sigY + 91, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "18.5", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "18.5", fontWeight: "500", fill: L.INK
       }, "Bonifacio Drive corner 20th Street,"),
       React.createElement("text", {
         x: L.sigCenterX, y: L.sigY + 114, textAnchor: "middle",
-        fontFamily: L.FONT_STACK, fontSize: "18.5", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "18.5", fontWeight: "500", fill: L.INK
       }, "Port Area, Manila, 1018 Philippines"),
       React.createElement("image", {
         href: sigDataUri,
@@ -865,13 +1200,13 @@
           key: "nl-" + idx,
           x: L.MARGIN_X, y: L.noticeStartY + idx * 32,
           textAnchor: "start",
-          fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "400", fill: L.INK
+          fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "500", fill: L.INK
         }, ln);
       }),
       React.createElement("text", {
         x: L.MARGIN_X, y: L.urlY,
         textAnchor: "start",
-        fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "500", fill: L.INK
       }, "https://online-appointmentmarinagov.ph/verify-id-certificate"),
 
       L.serialStr
@@ -892,11 +1227,11 @@
         return React.createElement("g", { key: "mr-" + idx },
           React.createElement("text", {
             x: L.labelX, y: mr.ry, textAnchor: "start",
-            fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "400", fill: L.INK
+            fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "500", fill: L.INK
           }, mr.label),
           React.createElement("text", {
             x: L.colonX, y: mr.ry, textAnchor: "start",
-            fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "400", fill: L.INK
+            fontFamily: L.FONT_STACK, fontSize: "22", fontWeight: "500", fill: L.INK
           }, ":"),
           React.createElement("text", {
             x: L.valX, y: mr.ry, textAnchor: "start",
@@ -913,24 +1248,22 @@
       certData.qrDataUrl
         ? React.createElement("image", {
             href: certData.qrDataUrl,
+            xlinkHref: certData.qrDataUrl,
             x: L.qrX,
             y: L.qrY,
             width: L.qrSize,
             height: L.qrSize,
-            style: { mixBlendMode: "multiply", imageRendering: "pixelated" }
+            style: { imageRendering: "pixelated" }
           })
         : React.createElement("rect", {
             x: L.qrX, y: L.qrY, width: L.qrSize, height: L.qrSize,
             fill: "none", stroke: "#64748b", strokeWidth: "1.8"
           }),
 
-      React.createElement("rect", {
-        x: L.photoX, y: L.photoY, width: L.photoW, height: L.photoH,
-        fill: "#ffffff"
-      }),
       certData.photo
         ? React.createElement("image", {
             href: certData.photo,
+            xlinkHref: certData.photo,
             x: L.photoX,
             y: L.photoY,
             width: L.photoW,
@@ -947,7 +1280,7 @@
 
       React.createElement("text", {
         x: L.MARGIN_X, y: L.sigLineY, textAnchor: "start",
-        fontFamily: L.FONT_STACK, fontSize: "19.5", fontWeight: "400", fill: L.INK
+        fontFamily: L.FONT_STACK, fontSize: "19.5", fontWeight: "500", fill: L.INK
       }, L.sigLabel),
       React.createElement("line", {
         x1: L.MARGIN_X + L.sigLabelW + 10, y1: L.sigLineY + 2,
@@ -976,8 +1309,8 @@
   function buildCertificatePrintVectorHtml(certData, titleText, inlined) {
     var L = computeCertificateLayout(certData);
     var opts = inlined || {};
-    var crestUrl = opts.crestUrl || resolveOriginUrl("/static/media/ph-coat-of-arms.svg");
-    var sealUrl = opts.sealUrl || resolveOriginUrl("/static/media/marina-seal.svg");
+    var crestUrl = opts.crestUrl || resolveOriginUrl("/static/media/ph-coat-of-arms.svg?v=20261130c");
+    var sealUrl = opts.sealUrl || resolveOriginUrl("/static/media/marina-seal.svg?v=20261130c");
     var sigDataUri = opts.sigUrl || ("data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG));
     var qrUrl = opts.qrUrl || (certData.qrDataUrl ? resolveOriginUrl(certData.qrDataUrl) : "");
     var photoUrl = opts.photoUrl || (certData.photo ? resolveOriginUrl(certData.photo) : "");
@@ -997,70 +1330,68 @@
       "<style>",
       "@page{size:A4 portrait;margin:4mm;}",
       "*{box-sizing:border-box;}",
-      "html,body{margin:0;padding:0;width:100%;height:100%;background:#efe7ca;-webkit-print-color-adjust:exact;print-color-adjust:exact;}",
+      "html,body{margin:0;padding:0;width:100%;height:100%;background:#f7ecc3;-webkit-print-color-adjust:exact;print-color-adjust:exact;}",
       ".adm-print-page{width:100%;height:99%;display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-inside:avoid;break-inside:avoid;}",
       ".adm-print-page svg{width:100%;height:100%;max-width:100%;max-height:100%;display:block;}",
       "@media print{html,body{width:100%;height:100%;overflow:hidden;}.adm-print-page{width:100%;height:99%;max-height:99%;}}",
       "</style>",
       '</head><body><div class="adm-print-page">',
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + L.W + " " + L.H + '" preserveAspectRatio="xMidYMid meet">',
-      '<defs><linearGradient id="pbg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f1ead0"/><stop offset="50%" stop-color="#efe7ca"/><stop offset="100%" stop-color="#ece3c2"/></linearGradient></defs>',
-      '<rect x="0" y="0" width="' + L.W + '" height="' + L.H + '" fill="url(#pbg)"/>',
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + L.W + " " + L.H + '" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">',
+      '<rect x="0" y="0" width="' + L.W + '" height="' + L.H + '" fill="#f7ecc3"/>',
       '<image href="' + escapeSvgXml(crestUrl) + '" x="' + ((L.W - L.crestW) / 2) + '" y="' + L.crestY + '" width="' + L.crestW + '" height="' + L.crestH + '" preserveAspectRatio="xMidYMid meet"/>',
       '<text x="' + (L.W / 2) + '" y="' + L.repY + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="25.5" font-weight="700" fill="' + L.INK_DARK + '">REPUBLIC OF THE PHILIPPINES</text>',
       '<text x="' + (L.W / 2) + '" y="' + L.convY1 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24.5" font-weight="700" fill="' + L.INK_DARK + '">CERTIFICATE ISSUED UNDER THE PROVISIONS OF THE INTERNATIONAL</text>',
       '<text x="' + (L.W / 2) + '" y="' + L.convY2 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24.5" font-weight="700" fill="' + L.INK_DARK + '">CONVENTION ON STANDARDS OF TRAINING, CERTIFICATION AND WATCHKEEPING</text>',
       '<text x="' + (L.W / 2) + '" y="' + L.convY3 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24.5" font-weight="700" fill="' + L.INK_DARK + '">FOR SEAFARERS, 1978, AS AMENDED</text>',
-      '<text x="' + (L.W / 2) + '" y="' + L.leadY1 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24" font-weight="400" fill="' + L.INK + '">The Government of the Republic of the Philippines,</text>',
-      '<text x="' + (L.W / 2) + '" y="' + L.leadY2 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24" font-weight="400" fill="' + L.INK + '">through the Maritime Industry Authority (MARINA), certifies that</text>',
+      '<text x="' + (L.W / 2) + '" y="' + L.leadY1 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24" font-weight="500" fill="' + L.INK + '">The Government of the Republic of the Philippines,</text>',
+      '<text x="' + (L.W / 2) + '" y="' + L.leadY2 + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="24" font-weight="500" fill="' + L.INK + '">through the Maritime Industry Authority (MARINA), certifies that</text>',
       '<text x="' + (L.W / 2) + '" y="' + L.nameY + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="' + L.nameSize + '" font-weight="700" fill="' + L.INK_DARK + '">' + escapeSvgXml(L.fullName) + "</text>",
       '<line x1="' + ((L.W - L.nameW) / 2) + '" y1="' + (L.nameY + 6) + '" x2="' + ((L.W + L.nameW) / 2) + '" y2="' + (L.nameY + 6) + '" stroke="' + L.INK_DARK + '" stroke-width="3"/>',
       L.qualLines.map(function (ln, idx) {
-        return '<text x="' + L.MARGIN_X + '" y="' + (L.qualStartY + idx * 31) + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="23.5" font-weight="400" fill="' + L.INK + '">' + escapeSvgXml(ln) + "</text>";
+        return '<text x="' + L.MARGIN_X + '" y="' + (L.qualStartY + idx * 31) + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="23.5" font-weight="500" fill="' + L.INK + '">' + escapeSvgXml(ln) + "</text>";
       }).join(""),
-      '<rect x="' + L.MARGIN_X + '" y="' + L.t1Top + '" width="' + L.CONTENT_W + '" height="' + (L.t1HeadH + L.t1BodyH) + '" fill="none" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<line x1="' + L.MARGIN_X + '" y1="' + (L.t1Top + L.t1HeadH) + '" x2="' + (L.MARGIN_X + L.CONTENT_W) + '" y2="' + (L.t1Top + L.t1HeadH) + '" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<line x1="' + (L.MARGIN_X + L.t1Col1) + '" y1="' + L.t1Top + '" x2="' + (L.MARGIN_X + L.t1Col1) + '" y2="' + (L.t1Top + L.t1HeadH + L.t1BodyH) + '" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<line x1="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2) + '" y1="' + L.t1Top + '" x2="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2) + '" y2="' + (L.t1Top + L.t1HeadH + L.t1BodyH) + '" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<text x="' + (L.MARGIN_X + L.t1Col1 / 2) + '" y="' + (L.t1Top + 36) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="400" fill="' + L.INK_DARK + '">FUNCTION</text>',
-      '<text x="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2 / 2) + '" y="' + (L.t1Top + 36) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="400" fill="' + L.INK_DARK + '">LEVEL</text>',
-      '<text x="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2) + '" y="' + (L.t1Top + 36) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="400" fill="' + L.INK_DARK + '">LIMITATIONS APPLYING (IF ANY)</text>',
+      '<rect x="' + L.MARGIN_X + '" y="' + L.t1Top + '" width="' + L.CONTENT_W + '" height="' + (L.t1HeadH + L.t1BodyH) + '" fill="none" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<line x1="' + L.MARGIN_X + '" y1="' + (L.t1Top + L.t1HeadH) + '" x2="' + (L.MARGIN_X + L.CONTENT_W) + '" y2="' + (L.t1Top + L.t1HeadH) + '" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<line x1="' + (L.MARGIN_X + L.t1Col1) + '" y1="' + L.t1Top + '" x2="' + (L.MARGIN_X + L.t1Col1) + '" y2="' + (L.t1Top + L.t1HeadH + L.t1BodyH) + '" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<line x1="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2) + '" y1="' + L.t1Top + '" x2="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2) + '" y2="' + (L.t1Top + L.t1HeadH + L.t1BodyH) + '" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<text x="' + (L.MARGIN_X + L.t1Col1 / 2) + '" y="' + (L.t1Top + 36) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="600" fill="' + L.INK_DARK + '">FUNCTION</text>',
+      '<text x="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2 / 2) + '" y="' + (L.t1Top + 36) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="600" fill="' + L.INK_DARK + '">LEVEL</text>',
+      '<text x="' + (L.MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2) + '" y="' + (L.t1Top + 36) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="600" fill="' + L.INK_DARK + '">LIMITATIONS APPLYING (IF ANY)</text>',
       blockXml(L.fnLines, L.MARGIN_X + L.t1Col1 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32),
       blockXml(L.lvlLines, L.MARGIN_X + L.t1Col1 + L.t1Col2 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, 32),
       blockXml(L.lim1Lines, L.MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, L.t1Top + L.t1HeadH, L.t1BodyH, L.isDualNone1 ? 46 : 36),
       L.capLeadLines.map(function (ln, idx) {
-        return '<text x="' + L.MARGIN_X + '" y="' + (L.capLeadStartY + idx * 31) + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="23.5" font-weight="400" fill="' + L.INK + '">' + escapeSvgXml(ln) + "</text>";
+        return '<text x="' + L.MARGIN_X + '" y="' + (L.capLeadStartY + idx * 31) + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="23.5" font-weight="500" fill="' + L.INK + '">' + escapeSvgXml(ln) + "</text>";
       }).join(""),
-      '<rect x="' + L.MARGIN_X + '" y="' + L.t2Top + '" width="' + L.CONTENT_W + '" height="' + (L.t2HeadH + L.t2BodyH) + '" fill="none" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<line x1="' + L.MARGIN_X + '" y1="' + (L.t2Top + L.t2HeadH) + '" x2="' + (L.MARGIN_X + L.CONTENT_W) + '" y2="' + (L.t2Top + L.t2HeadH) + '" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<line x1="' + (L.MARGIN_X + L.t2Col1) + '" y1="' + L.t2Top + '" x2="' + (L.MARGIN_X + L.t2Col1) + '" y2="' + (L.t2Top + L.t2HeadH + L.t2BodyH) + '" stroke="' + L.BORDER + '" stroke-width="2.2"/>',
-      '<text x="' + (L.MARGIN_X + L.t2Col1 / 2) + '" y="' + (L.t2Top + 35) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="400" fill="' + L.INK_DARK + '">CAPACITY</text>',
-      '<text x="' + (L.MARGIN_X + L.t2Col1 + L.t2Col2 / 2) + '" y="' + (L.t2Top + 35) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="400" fill="' + L.INK_DARK + '">LIMITATIONS APPLYING (IF ANY)</text>',
+      '<rect x="' + L.MARGIN_X + '" y="' + L.t2Top + '" width="' + L.CONTENT_W + '" height="' + (L.t2HeadH + L.t2BodyH) + '" fill="none" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<line x1="' + L.MARGIN_X + '" y1="' + (L.t2Top + L.t2HeadH) + '" x2="' + (L.MARGIN_X + L.CONTENT_W) + '" y2="' + (L.t2Top + L.t2HeadH) + '" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<line x1="' + (L.MARGIN_X + L.t2Col1) + '" y1="' + L.t2Top + '" x2="' + (L.MARGIN_X + L.t2Col1) + '" y2="' + (L.t2Top + L.t2HeadH + L.t2BodyH) + '" stroke="' + L.BORDER + '" stroke-width="2.4"/>',
+      '<text x="' + (L.MARGIN_X + L.t2Col1 / 2) + '" y="' + (L.t2Top + 35) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="600" fill="' + L.INK_DARK + '">CAPACITY</text>',
+      '<text x="' + (L.MARGIN_X + L.t2Col1 + L.t2Col2 / 2) + '" y="' + (L.t2Top + 35) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22.5" font-weight="600" fill="' + L.INK_DARK + '">LIMITATIONS APPLYING (IF ANY)</text>',
       blockXml(L.capLines, L.MARGIN_X + L.t2Col1 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, 32),
       blockXml(L.lim2Lines, L.MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, L.isDualNone2 ? 46 : 36),
-      '<image href="' + escapeSvgXml(sealUrl) + '" x="' + (L.logoCenterX - 68) + '" y="' + (L.sigRowTop + 10) + '" width="136" height="170" preserveAspectRatio="xMidYMid meet"/>',
+      '<image href="' + escapeSvgXml(sealUrl) + '" x="' + (L.logoCenterX - 73) + '" y="' + (L.sigRowTop + 4) + '" width="146" height="182" preserveAspectRatio="xMidYMid meet"/>',
       '<text x="' + L.sigCenterX + '" y="' + L.sigY + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="700" fill="' + L.INK_DARK + '">Atty. HERNANI N. FABIA</text>',
       '<line x1="' + (L.sigCenterX - 146) + '" y1="' + (L.sigY + 11) + '" x2="' + (L.sigCenterX + 146) + '" y2="' + (L.sigY + 11) + '" stroke="' + L.INK_DARK + '" stroke-width="2"/>',
-      '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 38) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="20.5" font-weight="400" fill="' + L.INK + '">Administrator</text>',
+      '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 38) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="20.5" font-weight="500" fill="' + L.INK + '">Administrator</text>',
       '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 66) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="21" font-weight="700" fill="' + L.INK_DARK + '">MARITIME INDUSTRY AUTHORITY</text>',
-      '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 91) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="18.5" font-weight="400" fill="' + L.INK + '">Bonifacio Drive corner 20th Street,</text>',
-      '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 114) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="18.5" font-weight="400" fill="' + L.INK + '">Port Area, Manila, 1018 Philippines</text>',
+      '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 91) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="18.5" font-weight="500" fill="' + L.INK + '">Bonifacio Drive corner 20th Street,</text>',
+      '<text x="' + L.sigCenterX + '" y="' + (L.sigY + 114) + '" text-anchor="middle" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="18.5" font-weight="500" fill="' + L.INK + '">Port Area, Manila, 1018 Philippines</text>',
       '<image href="' + escapeSvgXml(sigDataUri) + '" x="' + (L.sigCenterX - 158) + '" y="' + (L.sigRowTop - 22) + '" width="316" height="148" preserveAspectRatio="xMidYMid meet"/>',
       L.noticeLines.map(function (ln, idx) {
-        return '<text x="' + L.MARGIN_X + '" y="' + (L.noticeStartY + idx * 32) + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="400" fill="' + L.INK + '">' + escapeSvgXml(ln) + "</text>";
+        return '<text x="' + L.MARGIN_X + '" y="' + (L.noticeStartY + idx * 32) + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="500" fill="' + L.INK + '">' + escapeSvgXml(ln) + "</text>";
       }).join(""),
-      '<text x="' + L.MARGIN_X + '" y="' + L.urlY + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="400" fill="' + L.INK + '">https://online-appointmentmarinagov.ph/verify-id-certificate</text>',
+      '<text x="' + L.MARGIN_X + '" y="' + L.urlY + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="500" fill="' + L.INK + '">https://online-appointmentmarinagov.ph/verify-id-certificate</text>',
       L.serialStr ? ('<text x="140" y="' + L.snCenterY + '" transform="rotate(-90 140 ' + L.snCenterY + ')" text-anchor="middle" dominant-baseline="central" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="32.5" font-weight="700" fill="' + L.INK_DARK + '">SN: ' + escapeSvgXml(L.serialStr) + "</text>") : "",
       L.metaRows.map(function (mr) {
-        return '<text x="' + L.labelX + '" y="' + mr.ry + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="400" fill="' + L.INK + '">' + escapeSvgXml(mr.label) + "</text>" +
-          '<text x="' + L.colonX + '" y="' + mr.ry + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="400" fill="' + L.INK + '">:</text>' +
+        return '<text x="' + L.labelX + '" y="' + mr.ry + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="500" fill="' + L.INK + '">' + escapeSvgXml(mr.label) + "</text>" +
+          '<text x="' + L.colonX + '" y="' + mr.ry + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="22" font-weight="500" fill="' + L.INK + '">:</text>' +
           '<text x="' + L.valX + '" y="' + mr.ry + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="' + mr.valSize + '" font-weight="700" fill="' + L.INK_DARK + '">' + escapeSvgXml(mr.val) + "</text>" +
           '<line x1="' + L.valX + '" y1="' + (mr.ry + 8) + '" x2="' + L.valLineEndX + '" y2="' + (mr.ry + 8) + '" stroke="' + L.INK_DARK + '" stroke-width="2"/>';
       }).join(""),
-      qrUrl ? ('<image href="' + escapeSvgXml(qrUrl) + '" x="' + L.qrX + '" y="' + L.qrY + '" width="' + L.qrSize + '" height="' + L.qrSize + '" style="image-rendering:pixelated;"/>') : "",
-      '<rect x="' + L.photoX + '" y="' + L.photoY + '" width="' + L.photoW + '" height="' + L.photoH + '" fill="#ffffff"/>',
-      photoUrl ? ('<image href="' + escapeSvgXml(photoUrl) + '" x="' + L.photoX + '" y="' + L.photoY + '" width="' + L.photoW + '" height="' + L.photoH + '" preserveAspectRatio="xMidYMid meet"/>') : "",
-      '<text x="' + L.MARGIN_X + '" y="' + L.sigLineY + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="19.5" font-weight="400" fill="' + L.INK + '">' + escapeSvgXml(L.sigLabel) + "</text>",
+      qrUrl ? ('<image href="' + escapeSvgXml(qrUrl) + '" xlink:href="' + escapeSvgXml(qrUrl) + '" x="' + L.qrX + '" y="' + L.qrY + '" width="' + L.qrSize + '" height="' + L.qrSize + '" style="image-rendering:pixelated;"/>') : "",
+      photoUrl ? ('<image href="' + escapeSvgXml(photoUrl) + '" xlink:href="' + escapeSvgXml(photoUrl) + '" x="' + L.photoX + '" y="' + L.photoY + '" width="' + L.photoW + '" height="' + L.photoH + '" preserveAspectRatio="xMidYMid meet"/>') : "",
+      '<text x="' + L.MARGIN_X + '" y="' + L.sigLineY + '" text-anchor="start" font-family="' + escapeSvgXml(L.FONT_STACK) + '" font-size="19.5" font-weight="500" fill="' + L.INK + '">' + escapeSvgXml(L.sigLabel) + "</text>",
       '<line x1="' + (L.MARGIN_X + L.sigLabelW + 10) + '" y1="' + (L.sigLineY + 2) + '" x2="' + (L.MARGIN_X + L.sigLabelW + 306) + '" y2="' + (L.sigLineY + 2) + '" stroke="' + L.INK_DARK + '" stroke-width="2"/>',
       "</svg></div></body></html>"
     ];
@@ -1110,7 +1441,7 @@
     ctx.fillText("FOR SEAFARERS, 1978, AS AMENDED", W / 2, L.convY3);
 
     ctx.fillStyle = INK;
-    ctx.font = "400 24px " + FONT_STACK;
+    ctx.font = "500 24px " + FONT_STACK;
     ctx.fillText("The Government of the Republic of the Philippines,", W / 2, L.leadY1);
     ctx.fillText("through the Maritime Industry Authority (MARINA), certifies that", W / 2, L.leadY2);
 
@@ -1126,13 +1457,13 @@
 
     ctx.textAlign = "left";
     ctx.fillStyle = INK;
-    ctx.font = "400 23.5px " + FONT_STACK;
+    ctx.font = "500 23.5px " + FONT_STACK;
     for (var q = 0; q < L.qualLines.length; q++) {
       ctx.fillText(L.qualLines[q], MARGIN_X, L.qualStartY + q * 31);
     }
 
     ctx.strokeStyle = BORDER;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.strokeRect(MARGIN_X, L.t1Top, CONTENT_W, L.t1HeadH + L.t1BodyH);
     ctx.beginPath();
     ctx.moveTo(MARGIN_X, L.t1Top + L.t1HeadH);
@@ -1145,7 +1476,7 @@
 
     ctx.textAlign = "center";
     ctx.fillStyle = INK_DARK;
-    ctx.font = "400 22.5px " + FONT_STACK;
+    ctx.font = "600 22.5px " + FONT_STACK;
     ctx.fillText("FUNCTION", MARGIN_X + L.t1Col1 / 2, L.t1Top + 36);
     ctx.fillText("LEVEL", MARGIN_X + L.t1Col1 + L.t1Col2 / 2, L.t1Top + 36);
     ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + L.t1Col1 + L.t1Col2 + L.t1Col3 / 2, L.t1Top + 36);
@@ -1166,13 +1497,13 @@
 
     ctx.textAlign = "left";
     ctx.fillStyle = INK;
-    ctx.font = "400 23.5px " + FONT_STACK;
+    ctx.font = "500 23.5px " + FONT_STACK;
     for (var cIdx = 0; cIdx < L.capLeadLines.length; cIdx++) {
       ctx.fillText(L.capLeadLines[cIdx], MARGIN_X, L.capLeadStartY + cIdx * 31);
     }
 
     ctx.strokeStyle = BORDER;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.strokeRect(MARGIN_X, L.t2Top, CONTENT_W, L.t2HeadH + L.t2BodyH);
     ctx.beginPath();
     ctx.moveTo(MARGIN_X, L.t2Top + L.t2HeadH);
@@ -1183,7 +1514,7 @@
 
     ctx.textAlign = "center";
     ctx.fillStyle = INK_DARK;
-    ctx.font = "400 22.5px " + FONT_STACK;
+    ctx.font = "600 22.5px " + FONT_STACK;
     ctx.fillText("CAPACITY", MARGIN_X + L.t2Col1 / 2, L.t2Top + 35);
     ctx.fillText("LIMITATIONS APPLYING (IF ANY)", MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + 35);
 
@@ -1193,9 +1524,9 @@
     drawCenteredBlock(L.lim2Lines, MARGIN_X + L.t2Col1 + L.t2Col2 / 2, L.t2Top + L.t2HeadH, L.t2BodyH, L.isDualNone2 ? 46 : 36);
 
     if (logoImg) {
-      var mW = 136;
+      var mW = 146;
       var mRatio = (logoImg.height && logoImg.width) ? (logoImg.height / logoImg.width) : 1.25;
-      ctx.drawImage(logoImg, L.logoCenterX - mW / 2, L.sigRowTop + 10, mW, Math.round(mW * mRatio));
+      ctx.drawImage(logoImg, L.logoCenterX - mW / 2, L.sigRowTop + 4, mW, Math.round(mW * mRatio));
     }
 
     ctx.textAlign = "center";
@@ -1210,11 +1541,11 @@
     ctx.stroke();
 
     ctx.fillStyle = INK;
-    ctx.font = "400 20.5px " + FONT_STACK;
+    ctx.font = "500 20.5px " + FONT_STACK;
     ctx.fillText("Administrator", L.sigCenterX, L.sigY + 38);
     ctx.font = "700 21px " + FONT_STACK;
     ctx.fillText("MARITIME INDUSTRY AUTHORITY", L.sigCenterX, L.sigY + 66);
-    ctx.font = "400 18.5px " + FONT_STACK;
+    ctx.font = "500 18.5px " + FONT_STACK;
     ctx.fillText("Bonifacio Drive corner 20th Street,", L.sigCenterX, L.sigY + 91);
     ctx.fillText("Port Area, Manila, 1018 Philippines", L.sigCenterX, L.sigY + 114);
 
@@ -1224,7 +1555,7 @@
 
     ctx.textAlign = "left";
     ctx.fillStyle = INK;
-    ctx.font = "400 22px " + FONT_STACK;
+    ctx.font = "500 22px " + FONT_STACK;
     for (var nIdx = 0; nIdx < L.noticeLines.length; nIdx++) {
       ctx.fillText(L.noticeLines[nIdx], MARGIN_X, L.noticeStartY + nIdx * 32);
     }
@@ -1247,7 +1578,7 @@
     for (var rIdx = 0; rIdx < L.metaRows.length; rIdx++) {
       var mr = L.metaRows[rIdx];
       ctx.fillStyle = INK;
-      ctx.font = "400 22px " + FONT_STACK;
+      ctx.font = "500 22px " + FONT_STACK;
       ctx.fillText(mr.label, L.labelX, mr.ry);
       ctx.fillText(":", L.colonX, mr.ry);
       ctx.fillStyle = INK_DARK;
@@ -1264,7 +1595,6 @@
     if (qrImg) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.globalCompositeOperation = "multiply";
       ctx.drawImage(qrImg, L.qrX, L.qrY, L.qrSize, L.qrSize);
       ctx.restore();
     } else {
@@ -1273,8 +1603,6 @@
       ctx.strokeRect(L.qrX, L.qrY, L.qrSize, L.qrSize);
     }
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(L.photoX, L.photoY, L.photoW, L.photoH);
     if (photoImg && photoImg.width && photoImg.height) {
       var scale = Math.min(L.photoW / photoImg.width, L.photoH / photoImg.height);
       var dw = photoImg.width * scale;
@@ -1298,7 +1626,7 @@
 
     ctx.textAlign = "left";
     ctx.fillStyle = INK;
-    ctx.font = "400 19.5px " + FONT_STACK;
+    ctx.font = "500 19.5px " + FONT_STACK;
     ctx.fillText(L.sigLabel, MARGIN_X, L.sigLineY);
     ctx.strokeStyle = INK_DARK;
     ctx.lineWidth = 2.0;
@@ -1310,39 +1638,78 @@
     return canvas;
   }
 
+  function isCanvasRenderedHealthy(canvas) {
+    if (!canvas || !canvas.width || !canvas.height) return false;
+    try {
+      var cx = canvas.getContext("2d");
+      if (!cx) return false;
+      var w = canvas.width;
+      var h = canvas.height;
+      var pts = [
+        [12, 12],
+        [Math.max(0, w - 12), 12],
+        [12, Math.max(0, h - 12)],
+        [Math.floor(w / 2), 20]
+      ];
+      for (var i = 0; i < pts.length; i++) {
+        var px = cx.getImageData(pts[i][0], pts[i][1], 1, 1).data;
+        if (!px || px[3] !== 255 || px[0] <= 180 || px[1] <= 170 || px[2] <= 120) {
+          return false;
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function renderMarinaCertificateCanvasPng(certData) {
     var L = computeCertificateLayout(certData);
-    var crestPrimaryUrl = "/static/media/ph-coat-of-arms.svg";
+    var crestPrimaryUrl = "/static/media/ph-coat-of-arms.svg?v=20261130c";
     var crestFallbackUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(PHILIPPINES_CREST_SVG);
     var sigUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
-    var logoPrimaryUrl = "/static/media/marina-seal.svg";
+    var logoPrimaryUrl = "/static/media/marina-seal.svg?v=20261130c";
     var logoFallbackUrl = window.__MARINA_LOGO__ || "/static/media/marina-logo.png";
 
     return Promise.all([
-      srcToInlineDataUrl(crestPrimaryUrl).then(function (u) { return loadCanvasImage(u); }).then(function (img) { return img || loadCanvasImage(crestFallbackUrl); }),
-      srcToInlineDataUrl(logoPrimaryUrl).then(function (u) { return loadCanvasImage(u); }).then(function (img) { return img || loadCanvasImage(logoFallbackUrl); }),
-      loadCanvasImage(sigUrl),
-      srcToInlineDataUrl(certData.qrDataUrl || "").then(function (u) { return loadCanvasImage(u); }),
-      srcToInlineDataUrl(certData.photo || "").then(function (u) { return loadCanvasImage(u); })
+      rasterizeToPngDataUrl(crestPrimaryUrl, 420, 466, false)
+        .then(function (u) { return loadCanvasImage(u); })
+        .then(function (img) { return img || loadCanvasImage(crestFallbackUrl); }),
+      rasterizeToPngDataUrl(logoPrimaryUrl, 320, 400, false)
+        .then(function (u) { return loadCanvasImage(u); })
+        .then(function (img) { return img || loadCanvasImage(logoFallbackUrl); }),
+      rasterizeToPngDataUrl(sigUrl, 632, 296, false).then(function (u) { return loadCanvasImage(u); }),
+      rasterizeToPngDataUrl(certData.qrDataUrl || "", 540, 540, true).then(function (u) { return loadCanvasImage(u); }),
+      stripPassportPhotoBgToDataUrl(certData.photo || "", 492).then(function (u) { return loadCanvasImage(u); })
     ]).then(function (imgs) {
-      var canvas = renderCertificateCanvasAtScale(L, imgs, 1.5); // 2481 x 3509 (300 DPI)
-      return canvasToPngBlob(canvas).then(function (blob) {
-        if (blob && blob.size > 4096) {
-          return { blob: blob, blobUrl: URL.createObjectURL(blob) };
+      var tryScaleList = [1.2, 1.0, 0.75];
+      var attemptAtIndex = function (idx) {
+        if (idx >= tryScaleList.length) {
+          var lastCanvas = renderCertificateCanvasAtScale(L, imgs, 0.75);
+          return canvasToPngBlob(lastCanvas).then(function (fbBlob) {
+            if (fbBlob && fbBlob.size > 1024 && isCanvasRenderedHealthy(lastCanvas)) {
+              return { blob: fbBlob, blobUrl: URL.createObjectURL(fbBlob) };
+            }
+            var fallbackData = lastCanvas ? lastCanvas.toDataURL("image/jpeg", 0.94) : "";
+            var jBlob = dataUrlToBlob(fallbackData);
+            return {
+              blob: jBlob,
+              blobUrl: jBlob ? URL.createObjectURL(jBlob) : fallbackData
+            };
+          });
         }
-        var fallbackCanvas = renderCertificateCanvasAtScale(L, imgs, 1.0); // 1654 x 2339 safe fallback
-        return canvasToPngBlob(fallbackCanvas).then(function (fbBlob) {
-          if (fbBlob && fbBlob.size > 1024) {
-            return { blob: fbBlob, blobUrl: URL.createObjectURL(fbBlob) };
+        var canvas = renderCertificateCanvasAtScale(L, imgs, tryScaleList[idx]);
+        if (!isCanvasRenderedHealthy(canvas)) {
+          return attemptAtIndex(idx + 1);
+        }
+        return canvasToPngBlob(canvas).then(function (blob) {
+          if (blob && blob.size > 4096) {
+            return { blob: blob, blobUrl: URL.createObjectURL(blob) };
           }
-          var fallbackData = fallbackCanvas ? fallbackCanvas.toDataURL("image/jpeg", 0.94) : "";
-          var jBlob = dataUrlToBlob(fallbackData);
-          return {
-            blob: jBlob,
-            blobUrl: jBlob ? URL.createObjectURL(jBlob) : fallbackData
-          };
+          return attemptAtIndex(idx + 1);
         });
-      });
+      };
+      return attemptAtIndex(0);
     });
   }
 
@@ -1578,7 +1945,7 @@
       birth_date: src.birth_date || "",
       limitations: lims || "NONE",
       remarks: src.remarks || "Verified MARINA MISMO Record",
-      photo: src.photo || src.image_url || src.document_url || "/officer_image/adamu.png"
+      photo: (src.photo && src.photo.indexOf("adamu.png") === -1) ? src.photo : (src.image_url || src.document_url || "")
     };
   }
 
@@ -2307,14 +2674,35 @@
               })
               .catch(function () { return ""; });
 
-      qrPromise.then(function (resolvedQr) {
-        modalState.qrDataUrl = resolvedQr || "";
+      var initialPhoto = String(modalState.photo || "").trim();
+      if (/\/officer_image\/adamu\.png$/i.test(initialPhoto)) initialPhoto = "";
+      var resolvedPhotoPromise = initialPhoto
+        ? stripPassportPhotoBgToDataUrl(initialPhoto, 492)
+        : Promise.resolve("");
+      resolvedPhotoPromise = resolvedPhotoPromise.then(function (stripped) {
+        if (stripped) return stripped;
+        if (/^\d+$/.test(serial)) {
+          return stripPassportPhotoBgToDataUrl("/officer_image/" + encodeURIComponent(serial) + ".jpg", 492);
+        }
+        return "";
+      });
+
+      Promise.all([
+        qrPromise.then(function (resolvedQr) {
+          if (!resolvedQr) return "";
+          return rasterizeToPngDataUrl(resolvedQr, 540, 540, true);
+        }),
+        resolvedPhotoPromise
+      ]).then(function (assets) {
+        modalState.qrDataUrl = assets[0] || "";
+        modalState.photo = assets[1] || (initialPhoto && initialPhoto.indexOf("data:text/") !== 0 ? initialPhoto : "") || "";
         return renderMarinaCertificateCanvasPng(modalState);
       }).then(function (rendered) {
         if (!self.state.certImageModal || self.state.certImageModal.serialNumber !== serial) return;
         self.setState({
           certImageModal: Object.assign({}, self.state.certImageModal, {
             qrDataUrl: modalState.qrDataUrl,
+            photo: modalState.photo,
             blob: (rendered && rendered.blob) || null,
             blobUrl: (rendered && rendered.blobUrl) || "",
             dataUrl: (rendered && rendered.blobUrl) || "",
@@ -2428,13 +2816,14 @@
       var serial = String(rec.serial_no || rec.serial_number || rec.certificate_no || "").trim();
       var cachedQr = serial ? self.state.qrPreviewCache[serial] : null;
       var recPhoto = u.photo || rec.photo || "";
-      if (!recPhoto && serial && self.state.certs && self.state.certs.length) {
-        var matchedCert = self.state.certs.find(function (mc) {
+      if ((!recPhoto || recPhoto.indexOf("adamu.png") > -1) && serial && self.state.certificates && self.state.certificates.length) {
+        var matchedCert = self.state.certificates.find(function (mc) {
           return String(mc.serial_number || "").trim() === serial ||
             String(mc.certificate_no || "").trim() === String(rec.certificate_no || "").trim();
         });
         if (matchedCert && (matchedCert.photo || matchedCert.image_url)) {
-          recPhoto = matchedCert.photo || matchedCert.image_url;
+          var mcPhoto = matchedCert.photo || matchedCert.image_url;
+          if (mcPhoto.indexOf("adamu.png") === -1) recPhoto = mcPhoto;
         }
       }
       var resolved = resolveCertStcwInfo({
@@ -2505,11 +2894,11 @@
       var titleText = "MARINA Certificate - " + (certModal.fullName || "Seafarer");
       var sigSrc = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(FABIA_SIGNATURE_SVG);
       Promise.all([
-        rasterizeToPngDataUrl("/static/media/ph-coat-of-arms.svg", 900, 998, false),
-        rasterizeToPngDataUrl("/static/media/marina-seal.svg", 544, 680, false),
-        rasterizeToPngDataUrl(sigSrc, 632, 296, false),
+        srcToInlineDataUrl("/static/media/ph-coat-of-arms.svg?v=20261130c"),
+        srcToInlineDataUrl("/static/media/marina-seal.svg?v=20261130c"),
+        Promise.resolve(sigSrc),
         rasterizeToPngDataUrl(certModal.qrDataUrl || "", 540, 540, true),
-        srcToInlineDataUrl(certModal.photo || "")
+        stripPassportPhotoBgToDataUrl(certModal.photo || "", 492)
       ]).then(function (inlinedAssets) {
         try {
           var html = buildCertificatePrintVectorHtml(certModal, titleText, {
@@ -2584,7 +2973,7 @@
           return;
         }
         doc.open();
-        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#efe7ca;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body></body></html>');
+        doc.write('<!DOCTYPE html><html><head><title></title><style>@page{size:A4 portrait;margin:0;}html,body{margin:0;padding:0;background:#f7ecc3;-webkit-print-color-adjust:exact;print-color-adjust:exact;text-align:center;}img{width:100%;max-width:210mm;height:auto;display:block;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;}</style></head><body></body></html>');
         doc.close();
         doc.title = String(titleText || "MARINA Certificate");
         var imgEl = doc.createElement("img");
@@ -3809,14 +4198,17 @@
                           ),
                           React.createElement("tbody", null,
                             filteredCerts.map(function (c) {
-                              var imgSrc = c.photo || c.image_url || c.document_url || "/officer_image/adamu.png";
+                              var rawPhoto = c.photo || c.image_url || c.document_url || "";
+                              var imgSrc = (rawPhoto && rawPhoto.indexOf("adamu.png") === -1) ? rawPhoto : "";
                               var serialVal = String(c.serial_number || "").trim();
                               var qrUrl = c.qr_url || buildSiteQrUrl(serialVal);
                               var qrDataUrl = c.qr_data_url || "";
                               return React.createElement("tr", { key: c.id },
                                 React.createElement("td", null,
                                   React.createElement("div", { className: "adm-user-cell" },
-                                    React.createElement("img", { src: imgSrc, alt: c.full_name, className: "adm-avatar-sm", referrerPolicy: "no-referrer" }),
+                                    imgSrc
+                                      ? React.createElement("img", { src: imgSrc, alt: c.full_name, className: "adm-avatar-sm", referrerPolicy: "no-referrer" })
+                                      : React.createElement("div", { className: "adm-avatar-sm adm-avatar-initials" }, ((c.full_name || "S").trim()[0] || "S").toUpperCase()),
                                     React.createElement("div", null,
                                       React.createElement("div", { className: "adm-cell-strong" }, c.full_name),
                                       React.createElement("div", { className: "adm-cell-muted" }, c.level_of_responsibility || "Operational")
