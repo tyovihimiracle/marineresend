@@ -201,17 +201,12 @@
         password_confirmation: "",
         term_condition: false,
         showTermsModal: false,
-        captchaToken: "",
-        recaptchaError: "",
         errorMsg: "",
         submitting: false
       };
 
       var self = this;
       this.birthInputRef = React.createRef ? React.createRef() : null;
-      this.recaptchaRef = React.createRef ? React.createRef() : null;
-      this.recaptchaWidgetId = null;
-      this.recaptchaLoading = false;
 
       this.setBirthCaret = function (digitCount) {
         var pos = caretPosForDigits(digitCount);
@@ -271,93 +266,10 @@
         self.setState(patch);
       };
 
-      this.resetRecaptchaWidget = function () {
-        self.setState({ captchaToken: "" });
-        if (self.recaptchaWidgetId !== null && window.grecaptcha && typeof window.grecaptcha.reset === "function") {
-          try { window.grecaptcha.reset(self.recaptchaWidgetId); } catch (_) {}
-        }
-      };
-
-      this.ensureRecaptchaScript = function () {
-        if (document.querySelector('script[src*="recaptcha/api.js"]')) return;
-        var sc = document.createElement("script");
-        sc.src = "https://www.google.com/recaptcha/api.js?onload=initRecaptcha&render=explicit";
-        sc.async = true;
-        sc.defer = true;
-        document.head.appendChild(sc);
-      };
-
-      this.renderRecaptchaWidget = function (siteKey) {
-        var container = self.recaptchaRef && self.recaptchaRef.current;
-        if (!container || !self.state.term_condition) return;
-        if (self.recaptchaWidgetId !== null) return;
-        if (!window.grecaptcha || typeof window.grecaptcha.render !== "function") return;
-        try {
-          container.innerHTML = "";
-          self.recaptchaWidgetId = window.grecaptcha.render(container, {
-            sitekey: siteKey,
-            theme: "dark",
-            callback: function (token) {
-              self.setState({ captchaToken: token || "", recaptchaError: "", errorMsg: "" });
-            },
-            "expired-callback": function () {
-              self.setState({ captchaToken: "" });
-            },
-            "error-callback": function () {
-              self.setState({ captchaToken: "", recaptchaError: "reCAPTCHA failed to load. Please refresh and try again." });
-            }
-          });
-        } catch (err) {
-          self.setState({ recaptchaError: "Unable to initialize reCAPTCHA." });
-        }
-      };
-
-      this.ensureRecaptchaRendered = function () {
-        if (!self.state.term_condition || self.recaptchaWidgetId !== null || self.recaptchaLoading) return;
-        self.recaptchaLoading = true;
-        self.ensureRecaptchaScript();
-
-        var getSiteKeyPromise = window.__MARINA_RECAPTCHA_SITE_KEY__
-          ? Promise.resolve(window.__MARINA_RECAPTCHA_SITE_KEY__)
-          : window.fetch("/api/recaptcha-config")
-              .then(function (r) { return r.ok ? r.json() : null; })
-              .then(function (d) {
-                var key = (d && d.siteKey) ? String(d.siteKey) : "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI";
-                window.__MARINA_RECAPTCHA_SITE_KEY__ = key;
-                return key;
-              })
-              .catch(function () {
-                return "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI";
-              });
-
-        getSiteKeyPromise.then(function (siteKey) {
-          var attempts = 0;
-          var timer = window.setInterval(function () {
-            attempts += 1;
-            if (!self.state.term_condition) {
-              window.clearInterval(timer);
-              self.recaptchaLoading = false;
-              return;
-            }
-            if (window.grecaptcha && typeof window.grecaptcha.render === "function") {
-              window.clearInterval(timer);
-              self.recaptchaLoading = false;
-              self.renderRecaptchaWidget(siteKey);
-            } else if (attempts >= 65) {
-              window.clearInterval(timer);
-              self.recaptchaLoading = false;
-              self.setState({ recaptchaError: "reCAPTCHA could not load. Please check your connection and refresh." });
-            }
-          }, 150);
-        });
-      };
-
       this.handleTermsClick = function (ev) {
         if (ev) ev.preventDefault();
         if (self.state.term_condition) {
-          self.recaptchaWidgetId = null;
-          self.recaptchaLoading = false;
-          self.setState({ term_condition: false, captchaToken: "", recaptchaError: "" });
+          self.setState({ term_condition: false });
         } else {
           self.setState({ showTermsModal: true, errorMsg: "" });
         }
@@ -369,13 +281,11 @@
       };
 
       this.handleAgreeTerms = function () {
-        self.setState({ term_condition: true, showTermsModal: false, errorMsg: "", recaptchaError: "" });
+        self.setState({ term_condition: true, showTermsModal: false, errorMsg: "" });
       };
 
       this.handleCancelTerms = function () {
-        self.recaptchaWidgetId = null;
-        self.recaptchaLoading = false;
-        self.setState({ term_condition: false, showTermsModal: false, captchaToken: "" });
+        self.setState({ term_condition: false, showTermsModal: false });
       };
 
       this.handleSubmit = function (ev) {
@@ -410,10 +320,6 @@
           self.setState({ errorMsg: "Please accept the Terms and Conditions." });
           return;
         }
-        if (!s.captchaToken) {
-          self.setState({ errorMsg: "Please complete the reCAPTCHA verification before proceeding." });
-          return;
-        }
 
         self.setState({ submitting: true, errorMsg: "" });
         props.dispatch({
@@ -428,20 +334,10 @@
             email: s.email.trim(),
             password: s.password,
             password_confirmation: s.password_confirmation,
-            term_condition: s.term_condition,
-            captcha: s.captchaToken,
-            "g-recaptcha-response": s.captchaToken
+            term_condition: s.term_condition
           },
-          callbackFailed: function (errMsg) {
-            self.resetRecaptchaWidget();
-            if (!self._unmounted) {
-              self.setState({
-                submitting: false,
-                errorMsg: (typeof errMsg === "string" && errMsg.trim())
-                  ? errMsg.trim()
-                  : "Registration could not be completed. Please try again."
-              });
-            }
+          callbackFailed: function () {
+            self.setState({ submitting: false });
           }
         });
       };
@@ -449,20 +345,6 @@
 
     RegisterNewPage.prototype = Object.create(React.Component.prototype);
     RegisterNewPage.prototype.constructor = RegisterNewPage;
-
-    RegisterNewPage.prototype.componentDidMount = function () {
-      this._unmounted = false;
-    };
-
-    RegisterNewPage.prototype.componentWillUnmount = function () {
-      this._unmounted = true;
-    };
-
-    RegisterNewPage.prototype.componentDidUpdate = function (_prevProps, prevState) {
-      if (!prevState.term_condition && this.state.term_condition) {
-        this.ensureRecaptchaRendered();
-      }
-    };
 
     RegisterNewPage.prototype.render = function () {
       if (this.props.isAuthenticated) {
@@ -641,15 +523,6 @@
                               }, "Terms and Conditions")
                             )
                           ),
-                          s.term_condition ? React.createElement("div", { className: "mb-3" },
-                            React.createElement("div", {
-                              ref: this.recaptchaRef,
-                              style: { minHeight: "78px" }
-                            }),
-                            s.recaptchaError ? React.createElement("div", {
-                              style: { color: "#ff8a8a", fontSize: "12px", marginTop: "6px" }
-                            }, s.recaptchaError) : null
-                          ) : null,
                           React.createElement("div", { className: "row align-items-center" },
                             React.createElement("div", { className: "col-6" },
                               React.createElement("button", {

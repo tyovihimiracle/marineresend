@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -6,10 +6,6 @@ import https from 'https';
 import crypto from 'crypto';
 import querystring from 'querystring';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import QRCode from 'qrcode';
-
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-dotenv.config({ path: path.resolve(process.cwd(), 'marine_site-main', '.env') });
 
 const app = express();
 const PORT = 3000;
@@ -47,32 +43,6 @@ function supabaseNotConfiguredError() {
   };
 }
 
-function resolveOfficerPhotoUrl(candidates: Array<unknown>, serialNumber?: string): string {
-  const officerDir = path.join(BASE_DIR, 'officer_image');
-  for (const raw of candidates) {
-    const val = String(raw || '').trim();
-    if (!val || val === '--' || val === '-' || /\/officer_image\/adamu\.png$/i.test(val)) continue;
-    if (val.startsWith('/officer_image/')) {
-      const relFile = val.replace(/^\/officer_image\//, '').split('?')[0];
-      if (relFile && fs.existsSync(path.join(officerDir, relFile))) {
-        return val;
-      }
-      continue;
-    }
-    return val;
-  }
-  const cleanSerial = String(serialNumber || '').trim();
-  if (cleanSerial) {
-    for (const ext of ['.jpg', '.jpeg', '.png', '.webp']) {
-      const candidateFile = cleanSerial + ext;
-      if (fs.existsSync(path.join(officerDir, candidateFile))) {
-        return `/officer_image/${candidateFile}`;
-      }
-    }
-  }
-  return '';
-}
-
 function escapeEmailHtml(input: string): string {
   return String(input || '')
     .replace(/&/g, '&amp;')
@@ -87,32 +57,83 @@ function isMailConfigured(): boolean {
   return Boolean(resendKey);
 }
 
-function resolveSafeAppBaseUrl(req?: Request): string {
-  const envUrl = String(process.env.APP_URL || '').trim().replace(/\/+$/, '');
-  if (envUrl && /^https?:\/\//i.test(envUrl) && !envUrl.includes('MY_APP_URL')) {
-    return envUrl;
+async function sendWelcomeEmail(params: {
+  to: string;
+  firstName: string;
+  lastName: string;
+  srn: string;
+  event?: 'register' | 'signin';
+}): Promise<{ sent: boolean; provider?: string; reason?: string; to: string }> {
+  const to = String(params.to || '').trim();
+  if (!to || !to.includes('@')) {
+    return { sent: false, reason: 'invalid_email', to };
   }
-  if (req) {
-    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
-      .split(',')[0]
-      .trim()
-      .toLowerCase();
-    const proto = rawProto === 'http' ? 'http' : 'https';
-    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
-      .split(',')[0]
-      .trim();
-    if (/^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
-      return `${proto}://${rawHost}`;
-    }
+  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+  if (!resendKey) {
+    return { sent: false, reason: 'resend_not_configured', to };
   }
-  return '';
-}
 
-const DEFAULT_CUSTOM_DOMAIN = 'online-appointmentmarinagov.ph';
-const DEFAULT_CUSTOM_RESEND_FROM = `MARINA MISMO Portal <noreply@${DEFAULT_CUSTOM_DOMAIN}>`;
-const SANDBOX_RESEND_FROM = 'MARINA MISMO Portal <onboarding@resend.dev>';
+  const eventType = params.event === 'signin' ? 'signin' : 'register';
+  const fullName = `${params.firstName || ''} ${params.lastName || ''}`.trim() || 'Seafarer';
+  const safeName = escapeEmailHtml(fullName);
+  const safeEmail = escapeEmailHtml(to);
+  const safeSrn = escapeEmailHtml(params.srn || '');
+  const appUrl = String(process.env.APP_URL || '').trim();
+  const signInTime = new Date().toLocaleString('en-US', {
+    timeZone: 'Asia/Manila',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
-function resolveResendSenderCandidates(): string[] {
+  const subject =
+    eventType === 'signin'
+      ? 'Welcome to MARINA MISMO Portal'
+      : 'Welcome to MARINA MISMO Portal - Registration Confirmed';
+
+  const introText =
+    eventType === 'signin'
+      ? `Welcome back to the MARINA Maritime Industry Authority (MISMO) Online Portal. You signed in on ${signInTime} (PHT).`
+      : 'Welcome to the MARINA Maritime Industry Authority (MISMO) Online Portal. Your account registration has been confirmed.';
+
+  const textBody = [
+    `Dear ${fullName},`,
+    '',
+    introText,
+    '',
+    params.srn ? `Your Seafarer Registration Number (SRN): ${params.srn}` : '',
+    `Registered Email: ${to}`,
+    '',
+    'You can manage your seafarer profile, documents, medical and sea service records, and applications directly in the portal.',
+    appUrl ? `Portal Link: ${appUrl}` : '',
+    '',
+    'Respectfully,',
+    'MARINA MISMO Portal',
+  ].filter(Boolean).join('\n');
+
+  const htmlBody = `
+    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #dee2e6; border-radius: 6px; overflow: hidden; background: #ffffff;">
+      <div style="background: #007bff; color: #ffffff; padding: 20px 24px;">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700;">MARINA Maritime Industry Authority</h2>
+        <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">MISMO Seafarer Online Portal</div>
+      </div>
+      <div style="padding: 24px; color: #2c3e50; font-size: 14px; line-height: 1.6;">
+        <p style="margin-top: 0;">Dear <strong>${safeName}</strong>,</p>
+        <p>${escapeEmailHtml(introText)}</p>
+        <div style="background: #f8f9fa; border: 1px solid #e2e6ea; border-radius: 4px; padding: 14px 16px; margin: 16px 0;">
+          ${safeSrn ? `<div><strong>Seafarer Registration Number (SRN):</strong> <span style="color: #007bff;">${safeSrn}</span></div>` : ''}
+          <div style="margin-top: ${safeSrn ? '6px' : '0'};"><strong>Registered Email:</strong> ${safeEmail}</div>
+        </div>
+        <p>You may review your personal information, certificates, medical and sea service records, and submit transactions inside the portal.</p>
+        ${appUrl ? `<p style="margin: 20px 0 8px;"><a href="${escapeEmailHtml(appUrl)}" style="display: inline-block; background: #007bff; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 4px; font-weight: 700; font-size: 13px;">Open MARINA MISMO Portal</a></p>` : ''}
+        <p style="margin-bottom: 0; color: #6c757d; font-size: 12px;">This is an automated welcome message from MARINA MISMO.</p>
+      </div>
+    </div>
+  `;
+
+  const defaultResendFrom = 'MARINA MISMO Portal <onboarding@resend.dev>';
   const rawFrom = String(process.env.RESEND_FROM || process.env.SMTP_FROM || '').trim();
   const extractEmailDomain = (addr: string): string => {
     const match = addr.match(/<([^>]+)>/) || [null, addr];
@@ -132,151 +153,11 @@ function resolveResendSenderCandidates(): string[] {
     'proton.me',
     'protonmail.com',
   ]);
-
-  const candidates: string[] = [];
   const rawDomain = extractEmailDomain(rawFrom);
-  if (rawFrom && rawDomain && !unverifiedPublicDomains.has(rawDomain) && rawDomain !== 'resend.dev') {
-    candidates.push(rawFrom);
-  }
-  if (!candidates.includes(DEFAULT_CUSTOM_RESEND_FROM)) {
-    candidates.push(DEFAULT_CUSTOM_RESEND_FROM);
-  }
-  if (!candidates.includes(SANDBOX_RESEND_FROM)) {
-    candidates.push(SANDBOX_RESEND_FROM);
-  }
-  return candidates;
-}
-
-async function fetchResendDomainSummary(resendKey: string): Promise<{
-  verifiedDomains: string[];
-  customDomainStatus: string;
-  customDomainName: string;
-}> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
-  try {
-    const resp = await fetch('https://api.resend.com/domains', {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${resendKey}` },
-      signal: controller.signal,
-    });
-    if (!resp.ok) {
-      return { verifiedDomains: [], customDomainStatus: '', customDomainName: '' };
-    }
-    const json = (await resp.json().catch(() => ({}))) as { data?: Array<{ name?: string; status?: string }> };
-    const list = Array.isArray(json?.data) ? json.data : [];
-    const verifiedDomains: string[] = [];
-    let customDomainStatus = '';
-    let customDomainName = '';
-
-    for (const d of list) {
-      const name = String(d?.name || '').trim().toLowerCase();
-      const status = String(d?.status || '').trim().toLowerCase();
-      if (!name) continue;
-      if (status === 'verified') {
-        verifiedDomains.push(name);
-      }
-      if (name === DEFAULT_CUSTOM_DOMAIN || name.endsWith(`.${DEFAULT_CUSTOM_DOMAIN}`)) {
-        if (!customDomainName || status === 'verified') {
-          customDomainName = name;
-          customDomainStatus = status;
-        }
-      }
-    }
-    verifiedDomains.sort((a, b) => {
-      const aMatch = a === DEFAULT_CUSTOM_DOMAIN || a.endsWith(`.${DEFAULT_CUSTOM_DOMAIN}`) ? 0 : 1;
-      const bMatch = b === DEFAULT_CUSTOM_DOMAIN || b.endsWith(`.${DEFAULT_CUSTOM_DOMAIN}`) ? 0 : 1;
-      return aMatch - bMatch;
-    });
-    return { verifiedDomains, customDomainStatus, customDomainName };
-  } catch {
-    return { verifiedDomains: [], customDomainStatus: '', customDomainName: '' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function sendWelcomeEmail(params: {
-  to: string;
-  firstName: string;
-  lastName: string;
-  srn: string;
-  event?: 'register' | 'signin';
-  activationUrl?: string;
-  baseUrl?: string;
-}): Promise<{ sent: boolean; provider?: string; reason?: string; to: string }> {
-  const to = String(params.to || '').trim();
-  if (!to || !to.includes('@')) {
-    return { sent: false, reason: 'invalid_email', to };
-  }
-  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
-  if (!resendKey) {
-    return { sent: false, reason: 'resend_not_configured', to };
-  }
-
-  const eventType = params.event === 'signin' ? 'signin' : 'register';
-  const fullName = `${params.firstName || ''} ${params.lastName || ''}`.trim() || 'Seafarer';
-  const safeName = escapeEmailHtml(fullName);
-  const safeEmail = escapeEmailHtml(to);
-  const safeSrn = escapeEmailHtml(params.srn || '');
-  const appUrl = String(params.baseUrl || resolveSafeAppBaseUrl()).trim();
-  const activationUrl = String(params.activationUrl || '').trim();
-  const ctaUrl = eventType === 'register' && activationUrl ? activationUrl : appUrl;
-  const ctaLabel =
-    eventType === 'register' && activationUrl
-      ? 'Activate My Account'
-      : 'Open MARINA MISMO Portal';
-  const signInTime = new Date().toLocaleString('en-US', {
-    timeZone: 'Asia/Manila',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
-  const subject = 'Welcome to MARINA MISMO Portal';
-
-  const introText =
-    eventType === 'signin'
-      ? `Welcome back to the MARINA Maritime Industry Authority (MISMO) Online Portal. You signed in on ${signInTime} (PHT).`
-      : 'Welcome to the MARINA Maritime Industry Authority (MISMO) Online Portal. You have successfully registered in our system. Please click the button below to activate your account before signing in.';
-
-  const textBody = [
-    `Dear ${fullName},`,
-    '',
-    introText,
-    '',
-    params.srn ? `Seafarer Registration Number (SRN): ${params.srn}` : '',
-    `Registered Email: ${to}`,
-    '',
-    'You may review your personal information, certificates, medical and sea service records, and submit transactions inside the portal.',
-    ctaUrl ? `${ctaLabel}: ${ctaUrl}` : '',
-    '',
-    'This is an automated welcome message from MARINA MISMO.',
-  ].filter(Boolean).join('\n');
-
-  const htmlBody = `
-    <div style="font-family: Arial, Helvetica, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #dee2e6; border-radius: 6px; overflow: hidden; background: #ffffff;">
-      <div style="background: #007bff; color: #ffffff; padding: 20px 24px;">
-        <h2 style="margin: 0; font-size: 18px; font-weight: 700;">MARINA Maritime Industry Authority</h2>
-        <div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">MISMO Seafarer Online Portal</div>
-      </div>
-      <div style="padding: 24px; color: #2c3e50; font-size: 14px; line-height: 1.6;">
-        <p style="margin-top: 0;">Dear <strong>${safeName}</strong>,</p>
-        <p>${escapeEmailHtml(introText)}</p>
-        <div style="background: #f8f9fa; border: 1px solid #e2e6ea; border-radius: 4px; padding: 14px 16px; margin: 16px 0;">
-          ${safeSrn ? `<div><strong>Seafarer Registration Number (SRN):</strong> <span style="color: #007bff;">${safeSrn}</span></div>` : ''}
-          <div style="margin-top: ${safeSrn ? '6px' : '0'};"><strong>Registered Email:</strong> ${safeEmail}</div>
-        </div>
-        <p>You may review your personal information, certificates, medical and sea service records, and submit transactions inside the portal.</p>
-        ${ctaUrl ? `<p style="margin: 20px 0 12px;"><a href="${escapeEmailHtml(ctaUrl)}" style="display: inline-block; background: #007bff; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 4px; font-weight: 700; font-size: 13px;">${escapeEmailHtml(ctaLabel)}</a></p>` : ''}
-        <p style="margin-bottom: 0; color: #6c757d; font-size: 12px;">This is an automated welcome message from MARINA MISMO.</p>
-      </div>
-    </div>
-  `;
-
-  const senderCandidates = resolveResendSenderCandidates().filter((s) => s !== SANDBOX_RESEND_FROM);
+  const fromEmail =
+    rawFrom && rawDomain && !unverifiedPublicDomains.has(rawDomain)
+      ? rawFrom
+      : defaultResendFrom;
 
   const postToResend = async (sender: string) => {
     const controller = new AbortController();
@@ -305,43 +186,18 @@ async function sendWelcomeEmail(params: {
   };
 
   try {
-    let result: { ok: boolean; status: number; errText: string } = { ok: false, status: 0, errText: '' };
-    let domainRejectionMessage = '';
-    for (const candidate of senderCandidates) {
-      result = await postToResend(candidate);
-      if (result.ok) {
-        return { sent: true, provider: 'resend', to };
-      }
-      if (result.status === 403 && result.errText.toLowerCase().includes('domain is not verified')) {
-        domainRejectionMessage = result.errText;
-      }
+    let result = await postToResend(fromEmail);
+    if (!result.ok && result.status === 403 && fromEmail !== defaultResendFrom) {
+      result = await postToResend(defaultResendFrom);
     }
-
-    // Check Resend account for any verified domain (including subdomains like mail.online-appointmentmarinagov.ph)
-    const domainSummary = await fetchResendDomainSummary(resendKey);
-    for (const verifiedDom of domainSummary.verifiedDomains) {
-      const dynamicFrom = `MARINA MISMO Portal <noreply@${verifiedDom}>`;
-      if (!senderCandidates.includes(dynamicFrom)) {
-        result = await postToResend(dynamicFrom);
-        if (result.ok) {
-          return { sent: true, provider: 'resend', to };
-        }
-      }
-    }
-
-    // Fallback to sandbox sender only after custom/verified domains were tried
-    result = await postToResend(SANDBOX_RESEND_FROM);
     if (result.ok) {
       return { sent: true, provider: 'resend', to };
     }
-
     if (result.status === 403 && result.errText.includes('testing emails to your own email address')) {
       const ownerMatch = result.errText.match(/\(([^)@\s]+@[^)\s]+)\)/);
       const sandboxOwnerEmail = ownerMatch ? ownerMatch[1] : '';
-      const targetDomain = domainSummary.customDomainName || DEFAULT_CUSTOM_DOMAIN;
-      const domainStatus = domainSummary.customDomainStatus || 'not_verified';
       console.log(
-        `[Welcome email skipped - Resend sandbox] Domain ${targetDomain} status="${domainStatus}" at resend.com/domains; cannot send to ${to}` +
+        `[Welcome email skipped - Resend sandbox] Verify a domain at resend.com/domains to send to ${to}` +
           (sandboxOwnerEmail ? ` (sandbox allows ${sandboxOwnerEmail})` : '')
       );
       return {
@@ -349,20 +205,8 @@ async function sendWelcomeEmail(params: {
         provider: 'resend',
         reason: 'resend_sandbox_recipient_unverified',
         to,
-        domainName: targetDomain,
-        domainStatus,
         ...(sandboxOwnerEmail ? { sandboxOwnerEmail } : {}),
-        ...(domainRejectionMessage ? { detail: domainRejectionMessage } : {}),
-      } as {
-        sent: boolean;
-        provider?: string;
-        reason?: string;
-        to: string;
-        domainName?: string;
-        domainStatus?: string;
-        sandboxOwnerEmail?: string;
-        detail?: string;
-      };
+      } as { sent: boolean; provider?: string; reason?: string; to: string; sandboxOwnerEmail?: string };
     }
     console.warn('[Welcome email Resend warning]', result.status, result.errText);
     return { sent: false, provider: 'resend', reason: `resend_http_${result.status}`, to };
@@ -772,76 +616,6 @@ function extractCapacity(doc: Record<string, any>): string {
   return String(doc.capacity || doc.Capacity || doc.CAPACITY || '').trim();
 }
 
-const SITE_QR_ORIGIN = 'https://online-appointmentmarinagov.ph';
-const SITE_QR_PATH = '/verify-id-certificate';
-
-function buildSiteCertificateQrUrl(serialNumber: string): string {
-  const clean = String(serialNumber || '').trim();
-  if (!clean) return '';
-  return `${SITE_QR_ORIGIN}${SITE_QR_PATH}?https/serial_number=${encodeURIComponent(clean)}`;
-}
-
-function parseStrictSiteCertificateQrUrl(rawInput: string): {
-  valid: boolean;
-  serialNumber: string;
-  normalizedUrl: string;
-} {
-  const trimmed = String(rawInput || '').trim();
-  if (!trimmed || trimmed.length > 512) {
-    return { valid: false, serialNumber: '', normalizedUrl: '' };
-  }
-  if (!/^https:\/\//i.test(trimmed)) {
-    return { valid: false, serialNumber: '', normalizedUrl: '' };
-  }
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== 'https:') {
-      return { valid: false, serialNumber: '', normalizedUrl: '' };
-    }
-    if (url.hostname.toLowerCase() !== 'online-appointmentmarinagov.ph' || url.port) {
-      return { valid: false, serialNumber: '', normalizedUrl: '' };
-    }
-    const cleanPath = url.pathname.replace(/\/+$/, '').toLowerCase();
-    if (cleanPath !== '/verify-id-certificate') {
-      return { valid: false, serialNumber: '', normalizedUrl: '' };
-    }
-    const keys = Array.from(url.searchParams.keys());
-    if (keys.length !== 1 || keys[0] !== 'https/serial_number') {
-      return { valid: false, serialNumber: '', normalizedUrl: '' };
-    }
-    const serial = String(url.searchParams.get('https/serial_number') || '').trim();
-    if (!serial || serial.length > 128 || /[\s\r\n\t]/.test(serial)) {
-      return { valid: false, serialNumber: '', normalizedUrl: '' };
-    }
-    return {
-      valid: true,
-      serialNumber: serial,
-      normalizedUrl: buildSiteCertificateQrUrl(serial),
-    };
-  } catch {
-    return { valid: false, serialNumber: '', normalizedUrl: '' };
-  }
-}
-
-async function generateCertificateQrAssets(serialNumber: string): Promise<{
-  qr_url: string;
-  qr_data_url: string;
-}> {
-  const qrUrl = buildSiteCertificateQrUrl(serialNumber);
-  if (!qrUrl) return { qr_url: '', qr_data_url: '' };
-  try {
-    const qrDataUrl = await QRCode.toDataURL(qrUrl, {
-      width: 280,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
-    });
-    return { qr_url: qrUrl, qr_data_url: qrDataUrl };
-  } catch {
-    return { qr_url: qrUrl, qr_data_url: '' };
-  }
-}
-
 async function fetchFromSupabase(identifier: string, _verificationType?: string): Promise<any | null> {
   const clean = identifier.trim().toUpperCase();
   if (!clean) return null;
@@ -854,97 +628,28 @@ async function fetchFromSupabase(identifier: string, _verificationType?: string)
     .select('*')
     .limit(500);
 
-  const sClean = clean.replace(/[-\s]/g, '');
-
-  if (!error && Array.isArray(rows)) {
-    for (const row of rows) {
-      const s1 = String(row.serial_number || '').trim().toUpperCase();
-      const s2 = String(row.certificate_no || '').trim().toUpperCase();
-      const s3 = String(row.certificate_number || '').trim().toUpperCase();
-      if (
-        s1 === clean || s2 === clean || s3 === clean ||
-        (s1 && s1.replace(/[-\s]/g, '') === sClean) ||
-        (s2 && s2.replace(/[-\s]/g, '') === sClean) ||
-        (s3 && s3.replace(/[-\s]/g, '') === sClean)
-      ) {
-        return {
-          ...row,
-          function: row.function_name || row.function || '',
-          qr_code: buildSiteCertificateQrUrl(row.serial_number || row.certificate_no || clean),
-        };
-      }
-    }
-  } else if (error) {
-    console.error('[Supabase certificates query error]', error.message);
-  }
-
-  // Fallback to per-user certificate records stored in user_records
-  const { data: userCertRows, error: recErr } = await supabase
-    .from('user_records')
-    .select('id, user_id, payload, created_at, updated_at')
-    .eq('record_type', 'certificate')
-    .limit(500);
-
-  if (recErr) {
-    console.error('[Supabase user_records certificates query error]', recErr.message);
+  if (error || !Array.isArray(rows)) {
+    if (error) console.error('[Supabase certificates query error]', error.message);
     return null;
   }
 
-  for (const rec of userCertRows || []) {
-    const p = (rec.payload && typeof rec.payload === 'object' ? rec.payload : {}) as Record<string, any>;
-    const s1 = String(p.serial_no || p.serial_number || '').trim().toUpperCase();
-    const s2 = String(p.certificate_no || p.certificate_number || '').trim().toUpperCase();
+  const sClean = clean.replace(/[-\s]/g, '');
+  for (const row of rows) {
+    const s1 = String(row.serial_number || '').trim().toUpperCase();
+    const s2 = String(row.certificate_no || '').trim().toUpperCase();
+    const s3 = String(row.certificate_number || '').trim().toUpperCase();
     if (
-      s1 === clean || s2 === clean ||
+      s1 === clean || s2 === clean || s3 === clean ||
       (s1 && s1.replace(/[-\s]/g, '') === sClean) ||
-      (s2 && s2.replace(/[-\s]/g, '') === sClean)
+      (s2 && s2.replace(/[-\s]/g, '') === sClean) ||
+      (s3 && s3.replace(/[-\s]/g, '') === sClean)
     ) {
-      const { data: owner } = await supabase
-        .from('users')
-        .select('first_name, middle_name, last_name, suffix, photo, rank_coc_name, rank_name')
-        .eq('id', rec.user_id)
-        .maybeSingle();
-
-      const fullName = owner
-        ? [owner.first_name, owner.middle_name, owner.last_name, owner.suffix].filter(Boolean).join(' ').trim()
-        : String(p.holder_name || 'Seafarer').trim();
-      const serialVal = String(p.serial_no || p.serial_number || p.certificate_no || clean).trim();
-      const certNoVal = String(p.certificate_no || p.certificate_number || serialVal).trim();
-      const certTitle = String(p.name || p.title_of_certificate || p.type || 'Certificate').trim();
-      const ownerPhoto = resolveOfficerPhotoUrl([owner?.photo, p.photo, p.image_url, p.document_url], serialVal);
-      const rawLim = String(p.limitation || '').trim();
-      const limArr = rawLim && rawLim.toUpperCase() !== 'NONE' ? [rawLim] : [];
-
       return {
-        id: rec.id,
-        serial_number: serialVal,
-        certificate_no: certNoVal,
-        certificate_number: certNoVal,
-        full_name: fullName || 'Seafarer',
-        first_name: owner?.first_name || fullName.split(/\s+/)[0] || '',
-        middle_name: owner?.middle_name || '',
-        last_name: owner?.last_name || '',
-        certificate_type: String(p.type || 'COC').trim(),
-        title_of_certificate: certTitle,
-        function_name: certTitle,
-        function: certTitle,
-        level_of_responsibility: String(p.level_of_responsibility || 'Operational').trim(),
-        regulation_no: String(p.regulation_no || '--').trim(),
-        capacity: String(owner?.rank_coc_name || owner?.rank_name || p.capacity || '--').trim(),
-        status: String(p.status || p.bucket_status || 'VALID').trim().toUpperCase(),
-        issue_date: String(p.date_issued || '').trim(),
-        expiry_date: String(p.date_expired || '').trim(),
-        revalidation_date: '--',
-        limitations: limArr,
-        remarks: String(p.action || 'Verified MARINA MISMO Record').trim(),
-        document_url: ownerPhoto,
-        image_url: ownerPhoto,
-        photo: ownerPhoto,
-        qr_code: buildSiteCertificateQrUrl(serialVal),
+        ...row,
+        function: row.function_name || row.function || '',
       };
     }
   }
-
   return null;
 }
 
@@ -1082,10 +787,10 @@ async function buildCertificatePayloadAsync(serialNumber: string, verificationTy
       expiry_date: doc.expiry_date || doc.date_expiry || doc.dateExpiry || '',
       date_expiry: doc.expiry_date || doc.date_expiry || doc.dateExpiry || '',
       revalidation_date: doc.revalidation_date || doc.date_revalidation || '',
-      document_url: resolveOfficerPhotoUrl([doc.document_url, doc.image_url, doc.photo], doc.serial_number || doc.certificate_no || serialNumber),
-      image_url: resolveOfficerPhotoUrl([doc.image_url, doc.document_url, doc.photo], doc.serial_number || doc.certificate_no || serialNumber),
-      photo: resolveOfficerPhotoUrl([doc.photo, doc.image_url, doc.document_url], doc.serial_number || doc.certificate_no || serialNumber),
-      qr_code: buildSiteCertificateQrUrl(doc.serial_number || doc.certificate_no || serialNumber) || doc.qr_code || '/static/media/sample-certificate.svg',
+      document_url: doc.document_url || doc.image_url || '/officer_image/adamu.png',
+      image_url: doc.image_url || doc.document_url || '/officer_image/adamu.png',
+      photo: doc.image_url || doc.document_url || '/officer_image/adamu.png',
+      qr_code: doc.qr_code || '/static/media/sample-certificate.svg',
       remarks: doc.remarks || 'Verified Record',
       limitations: limitations,
       limitation: limitations.length > 0 ? limitations.join(', ') : '',
@@ -1297,346 +1002,15 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
-// Public reCAPTCHA site key configuration (safe to expose; never exposes secret key)
-app.get('/api/recaptcha-config', (_req: Request, res: Response) => {
-  const configuredSiteKey = String(
-    process.env.VITE_RECAPTCHA_SITE_KEY || process.env.RECAPTCHA_SITE_KEY || ''
-  ).trim();
-  res.status(200).json({
-    siteKey: configuredSiteKey || '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI',
-    isTestKey: !configuredSiteKey,
-  });
-});
-
-// Resend configuration status (never exposes API keys)
-app.get('/api/resend-status', async (req: Request, res: Response) => {
-  const configured = isMailConfigured();
-  const rawFrom = String(process.env.RESEND_FROM || '').trim();
-  const configuredTo = String(
-    process.env.RESEND_TO_EMAIL ||
-      process.env.RESEND_CUSTOM_GMAIL ||
-      process.env.ADMIN_EMAIL ||
-      ''
-  ).trim();
-  const includeDetails = String(req.query.details || '') === '1';
-  if (!includeDetails) {
-    return res.status(200).json({
-      configured,
-      fromConfigured: Boolean(rawFrom),
-      defaultToConfigured: Boolean(configuredTo),
-    });
-  }
-
-  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
-  let domains: Array<{
-    name: string;
-    status: string;
-    region?: string;
-    records?: Array<{
-      record?: string;
-      name?: string;
-      type?: string;
-      ttl?: string;
-      status?: string;
-      value?: string;
-      priority?: number;
-    }>;
-  }> = [];
-
-  if (resendKey) {
-    try {
-      const listResp = await fetch('https://api.resend.com/domains', {
-        headers: { Authorization: `Bearer ${resendKey}` },
-      });
-      if (listResp.ok) {
-        const listJson = (await listResp.json().catch(() => ({}))) as {
-          data?: Array<{ id?: string; name?: string; status?: string; region?: string }>;
-        };
-        const items = Array.isArray(listJson?.data) ? listJson.data : [];
-        domains = await Promise.all(
-          items.map(async (item) => {
-            const base = {
-              name: String(item.name || ''),
-              status: String(item.status || ''),
-              region: String(item.region || ''),
-            };
-            if (!item.id) return base;
-            try {
-              const detResp = await fetch(`https://api.resend.com/domains/${encodeURIComponent(item.id)}`, {
-                headers: { Authorization: `Bearer ${resendKey}` },
-              });
-              if (!detResp.ok) return base;
-              const detJson = (await detResp.json().catch(() => ({}))) as {
-                records?: Array<Record<string, any>>;
-              };
-              return {
-                ...base,
-                records: Array.isArray(detJson.records)
-                  ? detJson.records.map((r) => ({
-                      record: String(r.record || ''),
-                      name: String(r.name || ''),
-                      type: String(r.type || ''),
-                      ttl: String(r.ttl || ''),
-                      status: String(r.status || ''),
-                      value: String(r.value || ''),
-                      ...(typeof r.priority === 'number' ? { priority: r.priority } : {}),
-                    }))
-                  : [],
-              };
-            } catch {
-              return base;
-            }
-          })
-        );
-      }
-    } catch {
-      // ignore network error
-    }
-  }
-
-  return res.status(200).json({
-    configured,
-    fromConfigured: Boolean(rawFrom),
-    defaultToConfigured: Boolean(configuredTo),
-    domains,
-  });
-});
-
-// Rate limiter for Resend test endpoint (max 10 requests per 5 minutes per IP)
-const resendTestRateMap = new Map<string, number[]>();
-const RESEND_TEST_WINDOW_MS = 5 * 60 * 1000;
-const RESEND_TEST_MAX_REQUESTS = 10;
-
-function stripHeaderControlChars(value: string): string {
-  return String(value || '').replace(/[\r\n\0]+/g, ' ').trim();
-}
-
-// Test Resend email delivery endpoint
-app.post('/api/test-resend', async (req: Request, res: Response) => {
-  const clientIp = String(
-    req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
-  )
-    .split(',')[0]
-    .trim();
-  const now = Date.now();
-  const recentHits = (resendTestRateMap.get(clientIp) || []).filter(
-    (ts) => now - ts < RESEND_TEST_WINDOW_MS
-  );
-  if (recentHits.length >= RESEND_TEST_MAX_REQUESTS) {
-    return res.status(429).json({
-      ok: false,
-      error: 'Too many test emails sent. Please wait a few minutes and try again.',
-    });
-  }
-  recentHits.push(now);
-  resendTestRateMap.set(clientIp, recentHits);
-
-  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
-  if (!resendKey) {
-    return res.status(503).json({
-      ok: false,
-      error:
-        'RESEND_API_KEY is not configured. Add RESEND_API_KEY in AI Studio Settings -> Secrets.',
-    });
-  }
-
-  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
-    string,
-    unknown
-  >;
-
-  const envRecipient = String(
-    process.env.RESEND_TO_EMAIL ||
-      process.env.RESEND_CUSTOM_GMAIL ||
-      process.env.ADMIN_EMAIL ||
-      ''
-  ).trim();
-
-  const requestedTo = stripHeaderControlChars(String(body.to || '')).slice(0, 254);
-  const initialTo = requestedTo || envRecipient || 'happinessifene7@gmail.com';
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(initialTo)) {
-    return res.status(400).json({
-      ok: false,
-      error: 'Please provide a valid recipient Gmail or email address.',
-    });
-  }
-
-  const senderName =
-    stripHeaderControlChars(String(body.senderName || '')).slice(0, 100) ||
-    'Hello Landing Page';
-  const subject =
-    stripHeaderControlChars(String(body.subject || '')).slice(0, 150) ||
-    'Hello — Resend Gmail Test Message';
-  const rawMessage = String(body.message || '').trim().slice(0, 2000);
-  const messageText =
-    rawMessage ||
-    'Hello! This is a test message confirming your Resend Gmail delivery is working.';
-
-  const senderCandidates = resolveResendSenderCandidates().filter((s) => s !== SANDBOX_RESEND_FROM);
-
-  const sentAt = new Date().toISOString();
-  const safeSender = escapeEmailHtml(senderName);
-  const safeSubject = escapeEmailHtml(subject);
-  const safeMessageHtml = escapeEmailHtml(messageText).replace(/\n/g, '<br />');
-
-  const sendViaResend = async (sender: string, recipient: string) => {
-    const htmlBody = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 10px; overflow: hidden; background: #ffffff;">
-        <div style="background: #1e40af; color: #ffffff; padding: 20px 24px;">
-          <h2 style="margin: 0; font-size: 18px; font-weight: 600;">${safeSubject}</h2>
-          <p style="margin: 4px 0 0; font-size: 12px; opacity: 0.9;">Sent from ${safeSender}</p>
-        </div>
-        <div style="padding: 24px; color: #18181b; font-size: 14px; line-height: 1.6;">
-          <p style="margin-top: 0;">${safeMessageHtml}</p>
-          <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid #e4e4e7; color: #71717a; font-size: 12px;">
-            <div><strong>Recipient:</strong> ${escapeEmailHtml(recipient)}</div>
-            <div><strong>Timestamp:</strong> ${escapeEmailHtml(sentAt)}</div>
-          </div>
-        </div>
-      </div>
-    `;
-    const textBody = `${subject}\n\nFrom: ${senderName}\n\n${messageText}\n\nRecipient: ${recipient}\nTimestamp: ${sentAt}`;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-      const resp = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${resendKey}`,
-        },
-        body: JSON.stringify({
-          from: sender,
-          to: [recipient],
-          subject,
-          text: textBody,
-          html: htmlBody,
-        }),
-        signal: controller.signal,
-      });
-      const json = (await resp.json().catch(() => ({}))) as Record<string, any>;
-      return { ok: resp.ok, status: resp.status, json };
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
-  try {
-    let activeFrom = senderCandidates[0] || SANDBOX_RESEND_FROM;
-    let activeTo = initialTo;
-    let result: { ok: boolean; status: number; json: Record<string, any> } = {
-      ok: false,
-      status: 0,
-      json: {},
-    };
-    for (const candidate of senderCandidates) {
-      activeFrom = candidate;
-      result = await sendViaResend(activeFrom, activeTo);
-      if (result.ok) break;
-    }
-
-    if (!result.ok) {
-      const domainSummary = await fetchResendDomainSummary(resendKey);
-      for (const verifiedDom of domainSummary.verifiedDomains) {
-        const dynamicFrom = `MARINA MISMO Portal <noreply@${verifiedDom}>`;
-        if (!senderCandidates.includes(dynamicFrom)) {
-          activeFrom = dynamicFrom;
-          result = await sendViaResend(activeFrom, activeTo);
-          if (result.ok) break;
-        }
-      }
-    }
-
-    if (!result.ok) {
-      activeFrom = SANDBOX_RESEND_FROM;
-      result = await sendViaResend(activeFrom, activeTo);
-    }
-
-    const errMessage = String(result.json?.message || '');
-    let sandboxRedirected = false;
-    if (
-      !result.ok &&
-      result.status === 403 &&
-      errMessage.includes('testing emails to your own email address')
-    ) {
-      const ownerMatch = errMessage.match(/\(([^)@\s]+@[^)\s]+)\)/);
-      const sandboxOwnerEmail = ownerMatch ? ownerMatch[1].trim() : '';
-      if (sandboxOwnerEmail && emailRegex.test(sandboxOwnerEmail) && sandboxOwnerEmail !== activeTo) {
-        activeTo = sandboxOwnerEmail;
-        sandboxRedirected = true;
-        result = await sendViaResend(activeFrom, activeTo);
-      }
-    }
-
-    if (result.ok) {
-      return res.status(200).json({
-        ok: true,
-        id: result.json?.id || null,
-        from: activeFrom,
-        to: activeTo,
-        requestedTo: initialTo,
-        sandboxRedirected,
-        message: sandboxRedirected
-          ? `Resend sandbox delivered the test email to your Resend owner Gmail (${activeTo}).`
-          : `Test email sent to ${activeTo} via Resend.`,
-      });
-    }
-
-    return res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
-      ok: false,
-      error:
-        String(result.json?.message || '') ||
-        `Resend rejected the request with HTTP ${result.status}.`,
-    });
-  } catch (err: any) {
-    console.warn('[Resend test error]', err?.message || err);
-    return res.status(502).json({
-      ok: false,
-      error: 'Failed to reach Resend API. Please try again shortly.',
-    });
-  }
-});
-
-async function createEmailActivationToken(
-  supabase: SupabaseClient,
-  userId: string,
-  email: string
-): Promise<string> {
-  const rawToken = crypto.randomBytes(32).toString('hex');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
-  await supabase
-    .from('user_records')
-    .delete()
-    .eq('user_id', userId)
-    .eq('record_type', 'email_activation');
-
-  await supabase.from('user_records').insert({
-    user_id: userId,
-    user_email: email,
-    record_type: 'email_activation',
-    payload: {
-      token_hash: tokenHash,
-      expires_at: expiresAt,
-    },
-  });
-
-  return rawToken;
-}
-
 // Sign Up (Register New Account / SIRB)
 const handleRegister = async (req: Request, res: Response) => {
-  try {
-    const supabase = getSupabase();
-    if (!supabase) {
-      const errRes = supabaseNotConfiguredError();
-      return res.status(errRes.status).json(errRes.data);
-    }
+  const supabase = getSupabase();
+  if (!supabase) {
+    const errRes = supabaseNotConfiguredError();
+    return res.status(errRes.status).json(errRes.data);
+  }
 
-    const data = req.body || {};
+  const data = req.body || {};
   const email = normalizeEmail(data.email);
   const password = String(data.password || '');
   const passwordConfirm = String(data.password_confirmation || data.confirm_password || '');
@@ -1648,7 +1022,6 @@ const handleRegister = async (req: Request, res: Response) => {
   const sirbNo = String(data.sirb_no || '').trim();
   const contactNumber = String(data.contact_number || '').trim();
   const terms = data.term_condition;
-  const captchaToken = String(data.captcha || data['g-recaptcha-response'] || '').trim();
 
   if (!firstName) {
     return res.status(422).json({ message: 'First name is required.', errors: { first_name: 'First name is required.' } });
@@ -1665,30 +1038,17 @@ const handleRegister = async (req: Request, res: Response) => {
   if (passwordConfirm && password !== passwordConfirm) {
     return res.status(422).json({ message: 'Password confirmation does not match.', errors: { password_confirmation: 'Password confirmation does not match.' } });
   }
-  if (!terms || terms === false || terms === 'false' || terms === '0') {
+  if (terms === false || terms === 'false' || terms === '0') {
     return res.status(422).json({ message: 'Please agree to the Terms and Conditions.', errors: { term_condition: 'Please agree to the Terms and Conditions.' } });
-  }
-  if (!captchaToken) {
-    return res.status(422).json({
-      message: 'Please complete the reCAPTCHA verification before proceeding.',
-      errors: { captcha: 'Please complete the reCAPTCHA verification before proceeding.' },
-    });
-  }
-  const captchaOk = await verifyRecaptchaToken(captchaToken);
-  if (!captchaOk) {
-    return res.status(422).json({
-      message: 'reCAPTCHA verification failed. Please try again.',
-      errors: { captcha: 'reCAPTCHA verification failed. Please try again.' },
-    });
   }
 
   const { data: existing } = await supabase
     .from('users')
-    .select('id, is_verified, srn')
+    .select('id')
     .eq('email', email)
     .maybeSingle();
 
-  if (existing && existing.is_verified !== false) {
+  if (existing) {
     return res.status(422).json({
       message: 'An account with this email address already exists.',
       errors: { email: 'An account with this email address already exists.' },
@@ -1698,10 +1058,9 @@ const handleRegister = async (req: Request, res: Response) => {
   const salt = crypto.randomBytes(16).toString('hex');
   const passwordHash = hashPasswordScrypt(password, salt);
   const now = new Date().toISOString();
-  const effectiveSrn = existing?.srn || generateSrnNumber();
 
   const userPayload = {
-    srn: effectiveSrn,
+    srn: generateSrnNumber(),
     email,
     password_salt: salt,
     password_hash: passwordHash,
@@ -1719,106 +1078,61 @@ const handleRegister = async (req: Request, res: Response) => {
     highest_educational_attainment: String(data.highest_educational_attainment || 'COLLEGE').trim() || 'COLLEGE',
     distinguishing_mark: String(data.distinguishing_mark || 'NONE').trim() || 'NONE',
     profile_type: 'SiteUser',
-    is_verified: false,
+    is_verified: true,
     is_first_login: 1,
     created_at: now,
     updated_at: now,
   };
 
-  let targetUser: Record<string, any> | null = null;
-  let isNewInsert = false;
+  const { data: insertedUser, error: insertErr } = await supabase
+    .from('users')
+    .insert(userPayload)
+    .select('*')
+    .single();
 
-  if (existing && existing.is_verified === false) {
-    const { created_at: _omitCreated, ...updatePayload } = userPayload;
-    const { data: updatedUser, error: updateErr } = await supabase
-      .from('users')
-      .update(updatePayload)
-      .eq('id', existing.id)
-      .select('*')
-      .single();
-    if (updateErr || !updatedUser) {
-      console.error('[Supabase re-register error]', updateErr?.message);
-      return res.status(500).json({ message: 'Failed to update pending registration in database.' });
-    }
-    targetUser = updatedUser;
-  } else {
-    const { data: insertedUser, error: insertErr } = await supabase
-      .from('users')
-      .insert(userPayload)
-      .select('*')
-      .single();
-
-    if (insertErr || !insertedUser) {
-      console.error('[Supabase register error]', insertErr?.message);
-      return res.status(500).json({ message: 'Failed to create account in database.' });
-    }
-    targetUser = insertedUser;
-    isNewInsert = true;
+  if (insertErr || !insertedUser) {
+    console.error('[Supabase register error]', insertErr?.message);
+    return res.status(500).json({ message: 'Failed to create account in database.' });
   }
 
-  if (!targetUser) {
-    return res.status(500).json({ message: 'Failed to prepare user record.' });
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
+  const { error: sessErr } = await supabase.from('user_sessions').insert({
+    token,
+    user_id: insertedUser.id,
+    email,
+    profile_type: 'SiteUser',
+    expires_at: expiresAt,
+  });
+
+  if (sessErr) {
+    console.error('[Supabase session error]', sessErr.message);
+    return res.status(500).json({ message: 'Account created, but session initialization failed.' });
   }
 
-  const baseUrl = resolveSafeAppBaseUrl(req);
-  const activationToken = await createEmailActivationToken(supabase, targetUser.id, email);
-  const activationUrl = baseUrl
-    ? `${baseUrl}/activate-account?token=${encodeURIComponent(activationToken)}`
-    : '';
-
-  const welcomeResult = (await Promise.race([
+  const welcomeResult = await Promise.race([
     sendWelcomeEmail({
       to: email,
       firstName,
       lastName,
-      srn: effectiveSrn,
+      srn: userPayload.srn,
       event: 'register',
-      activationUrl,
-      baseUrl,
     }),
     new Promise<{ sent: boolean; reason: string; to: string }>((resolve) =>
-      setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 6000)
+      setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 8500)
     ),
-  ])) as {
-    sent: boolean;
-    provider?: string;
-    reason?: string;
-    to: string;
-  };
-
-  if (!welcomeResult.sent) {
-    await supabase
-      .from('users')
-      .update({ is_verified: true, updated_at: new Date().toISOString() })
-      .eq('id', targetUser.id);
-    await supabase
-      .from('user_records')
-      .delete()
-      .eq('user_id', targetUser.id)
-      .eq('record_type', 'email_activation');
-
-    return res.status(201).json({
-      message: 'You have successfully registered in our system. You can now sign in with your email and password.',
-      requires_activation: false,
-      welcome_email: { sent: false, to: email },
-    });
-  }
+  ]);
 
   return res.status(201).json({
-    message: 'You have successfully registered in our system. Please check your email to activate your account.',
-    requires_activation: true,
-    welcome_email: {
-      sent: true,
-      provider: welcomeResult.provider || 'resend',
-      to: email,
-    },
+    message: welcomeResult.sent
+      ? 'Account created and welcome email sent to your Gmail! Please complete your personal information.'
+      : 'Account created! Please complete your personal information.',
+    token,
+    is_first_login: 1,
+    profile_type: 'SiteUser',
+    welcome_email: welcomeResult,
+    user: sanitizeDbUser(insertedUser),
   });
-  } catch (err: any) {
-    console.error('[Register unexpected error]', err?.message || err);
-    return res.status(500).json({
-      message: 'Registration failed due to a server error. Please try again.',
-    });
-  }
 };
 
 app.post('/ste/register/new', handleRegister);
@@ -1875,11 +1189,6 @@ app.post('/auth', async (req: Request, res: Response) => {
   if (!verifyPasswordScrypt(password, user.password_salt, user.password_hash)) {
     return res.status(400).json({ message: 'Incorrect email or password. Please try again.' });
   }
-  if (user.is_verified === false) {
-    return res.status(403).json({
-      message: 'Your account is not activated yet. Please check your email to activate your account.',
-    });
-  }
 
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
@@ -1897,7 +1206,6 @@ app.post('/auth', async (req: Request, res: Response) => {
   }
 
   const cleanUser = sanitizeDbUser(user);
-  const baseUrl = resolveSafeAppBaseUrl(req);
   let welcomeEmailResult: { sent: boolean; provider?: string; reason?: string; to: string } | null = null;
   if (isMailConfigured()) {
     welcomeEmailResult = await Promise.race([
@@ -1907,7 +1215,6 @@ app.post('/auth', async (req: Request, res: Response) => {
         lastName: String(cleanUser?.last_name || user.last_name || ''),
         srn: String(cleanUser?.srn || user.srn || ''),
         event: 'signin',
-        baseUrl,
       }),
       new Promise<{ sent: boolean; reason: string; to: string }>((resolve) =>
         setTimeout(() => resolve({ sent: false, reason: 'timeout', to: email }), 8500)
@@ -1924,13 +1231,7 @@ app.post('/auth', async (req: Request, res: Response) => {
     token,
     is_first_login: Number(user.is_first_login || 0),
     profile_type: user.profile_type || 'SiteUser',
-    welcome_email: {
-      sent: Boolean(welcomeEmailResult?.sent),
-      ...(welcomeEmailResult?.sent && welcomeEmailResult?.provider
-        ? { provider: welcomeEmailResult.provider }
-        : {}),
-      to: email,
-    },
+    welcome_email: welcomeEmailResult,
     user: cleanUser,
   });
 });
@@ -2017,136 +1318,6 @@ app.post('/pub/reset', async (req: Request, res: Response) => {
   return res.status(200).json({ message: 'Password has been reset successfully. Please sign in.' });
 });
 
-function renderActivationHtmlPage(opts: {
-  ok: boolean;
-  title: string;
-  message: string;
-}) {
-  const safeTitle = escapeEmailHtml(opts.title);
-  const safeMsg = escapeEmailHtml(opts.message);
-  const badgeColor = opts.ok ? '#198754' : '#dc3545';
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeTitle} — MARINA MISMO Portal</title>
-</head>
-<body style="margin:0; font-family: Arial, Helvetica, sans-serif; background:#0f237a url('/static/media/marina-bg.jpg') no-repeat center center/cover; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;">
-  <div style="max-width:480px; width:100%; background:#ffffff; border-radius:8px; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.25);">
-    <div style="background:#007bff; color:#ffffff; padding:20px 24px;">
-      <h1 style="margin:0; font-size:18px; font-weight:700;">MARINA Maritime Industry Authority</h1>
-      <div style="font-size:12px; opacity:0.9; margin-top:4px;">MISMO Seafarer Online Portal</div>
-    </div>
-    <div style="padding:28px 24px; color:#2c3e50;">
-      <div style="display:inline-block; padding:4px 10px; border-radius:4px; background:${badgeColor}; color:#ffffff; font-size:12px; font-weight:700; margin-bottom:12px;">
-        ${opts.ok ? 'Account Activated' : 'Activation Issue'}
-      </div>
-      <h2 style="margin:0 0 10px; font-size:20px; color:#1f2937;">${safeTitle}</h2>
-      <p style="margin:0 0 22px; font-size:14px; line-height:1.6; color:#4b5563;">${safeMsg}</p>
-      <a href="/signin" style="display:inline-block; background:#007bff; color:#ffffff; text-decoration:none; padding:10px 20px; border-radius:4px; font-size:14px; font-weight:700;">Proceed to Sign In</a>
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
-app.get('/activate-account', async (req: Request, res: Response) => {
-  const supabase = getSupabase();
-  if (!supabase) {
-    return res.status(503).send(
-      renderActivationHtmlPage({
-        ok: false,
-        title: 'Database Unavailable',
-        message: 'Supabase database is not configured yet.',
-      })
-    );
-  }
-
-  const rawToken = String(req.query.token || '').trim();
-  if (!rawToken || !/^[a-f0-9]{64}$/i.test(rawToken)) {
-    return res.status(400).send(
-      renderActivationHtmlPage({
-        ok: false,
-        title: 'Invalid Activation Link',
-        message: 'This activation link is invalid or incomplete. Please request a new verification email on the Sign In page.',
-      })
-    );
-  }
-
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-  const { data: records, error } = await supabase
-    .from('user_records')
-    .select('id, user_id, payload')
-    .eq('record_type', 'email_activation')
-    .limit(500);
-
-  if (error || !Array.isArray(records)) {
-    return res.status(500).send(
-      renderActivationHtmlPage({
-        ok: false,
-        title: 'Activation Failed',
-        message: 'Unable to verify activation token right now. Please try again.',
-      })
-    );
-  }
-
-  const matched = records.find(
-    (rec: any) => rec?.payload && String(rec.payload.token_hash || '') === tokenHash
-  );
-
-  if (!matched) {
-    return res.status(400).send(
-      renderActivationHtmlPage({
-        ok: false,
-        title: 'Activation Link Expired or Used',
-        message: 'This activation link has already been used or expired. You can sign in or request a new activation email.',
-      })
-    );
-  }
-
-  const expiresAt = String(matched.payload?.expires_at || '');
-  if (expiresAt && new Date(expiresAt).getTime() < Date.now()) {
-    await supabase.from('user_records').delete().eq('id', matched.id);
-    return res.status(400).send(
-      renderActivationHtmlPage({
-        ok: false,
-        title: 'Activation Link Expired',
-        message: 'This activation link has expired. Please use Resend Verification on the Sign In page.',
-      })
-    );
-  }
-
-  const { error: updErr } = await supabase
-    .from('users')
-    .update({ is_verified: true, updated_at: new Date().toISOString() })
-    .eq('id', matched.user_id);
-
-  if (updErr) {
-    return res.status(500).send(
-      renderActivationHtmlPage({
-        ok: false,
-        title: 'Activation Failed',
-        message: 'Could not activate your account. Please try again.',
-      })
-    );
-  }
-
-  await supabase
-    .from('user_records')
-    .delete()
-    .eq('user_id', matched.user_id)
-    .eq('record_type', 'email_activation');
-
-  return res.status(200).send(
-    renderActivationHtmlPage({
-      ok: true,
-      title: 'Your Account Is Now Active',
-      message: 'Thank you for confirming your email address. Please sign in manually with your email and password.',
-    })
-  );
-});
-
 app.post(['/pub/resend_verification', '/pub/verify'], async (req: Request, res: Response) => {
   const supabase = getSupabase();
   if (!supabase) {
@@ -2154,52 +1325,11 @@ app.post(['/pub/resend_verification', '/pub/verify'], async (req: Request, res: 
     return res.status(errRes.status).json(errRes.data);
   }
   const email = normalizeEmail(req.body?.email);
-  if (!email) {
-    return res.status(400).json({ message: 'Please enter your email address.' });
-  }
-  const { data: user } = await supabase.from('users').select('*').eq('email', email).maybeSingle();
-  if (!user) {
+  const { data: user } = await supabase.from('users').select('id').eq('email', email).maybeSingle();
+  if (!user && req.path === '/pub/resend_verification') {
     return res.status(404).json({ message: 'No account found with that email address.' });
   }
-  if (user.is_verified !== false) {
-    return res.status(200).json({ message: 'Your account is already verified and active. Please sign in.' });
-  }
-
-  const baseUrl = resolveSafeAppBaseUrl(req);
-  const activationToken = await createEmailActivationToken(supabase, user.id, email);
-  const activationUrl = baseUrl
-    ? `${baseUrl}/activate-account?token=${encodeURIComponent(activationToken)}`
-    : '';
-
-  const sendResult = (await sendWelcomeEmail({
-    to: email,
-    firstName: String(user.first_name || ''),
-    lastName: String(user.last_name || ''),
-    srn: String(user.srn || ''),
-    event: 'register',
-    activationUrl,
-    baseUrl,
-  })) as {
-    sent: boolean;
-    provider?: string;
-    reason?: string;
-    to: string;
-    sandboxOwnerEmail?: string;
-    domainName?: string;
-    domainStatus?: string;
-  };
-
-  if (!sendResult.sent) {
-    const errMsg = 'Verification email could not be sent right now. Please try signing in or contact support.';
-    return res.status(400).json({
-      message: errMsg,
-      errors: { email: errMsg },
-    });
-  }
-
-  return res.status(200).json({
-    message: 'Activation email sent! Please check your email to activate your account.',
-  });
+  return res.status(200).json({ message: 'Your account is verified and active. Please sign in.' });
 });
 
 // Profile endpoints
@@ -2852,27 +1982,14 @@ app.get('/api/admin/users/:id', async (req: Request, res: Response) => {
       .order('created_at', { ascending: false }),
   ]);
 
-  const records = await Promise.all(
-    (recsRes.data || []).map(async (r) => {
-      const payload = r.payload || {};
-      let qrMeta: { qr_url?: string; qr_data_url?: string } = {};
-      if (r.record_type === 'certificate') {
-        const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
-        if (serialVal) {
-          qrMeta = await generateCertificateQrAssets(serialVal);
-        }
-      }
-      return {
-        id: r.id,
-        user_id: r.user_id,
-        record_type: r.record_type,
-        payload,
-        ...qrMeta,
-        created_at: r.created_at,
-        updated_at: r.updated_at,
-      };
-    })
-  );
+  const records = (recsRes.data || []).map((r) => ({
+    id: r.id,
+    user_id: r.user_id,
+    record_type: r.record_type,
+    payload: r.payload || {},
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  }));
 
   return res.status(200).json({
     user: sanitizeDbUser(user),
@@ -3153,12 +2270,6 @@ app.post('/api/admin/users/:id/records', async (req: Request, res: Response) => 
   if (recordType === 'appointment' && !payload.reference_no) {
     payload.reference_no = `MISMO-${crypto.randomInt(100000, 999999)}`;
   }
-  if (recordType === 'certificate') {
-    const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
-    if (serialVal) {
-      payload.qr_code = buildSiteCertificateQrUrl(serialVal);
-    }
-  }
 
   const { data: inserted, error } = await supabase
     .from('user_records')
@@ -3174,14 +2285,7 @@ app.post('/api/admin/users/:id/records', async (req: Request, res: Response) => 
   if (error || !inserted) {
     return res.status(500).json({ message: error?.message || 'Failed to add user record.' });
   }
-  let qrMeta: { qr_url?: string; qr_data_url?: string } = {};
-  if (recordType === 'certificate') {
-    const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
-    if (serialVal) {
-      qrMeta = await generateCertificateQrAssets(serialVal);
-    }
-  }
-  return res.status(201).json({ message: 'Record added under user account.', data: { ...inserted, ...qrMeta } });
+  return res.status(201).json({ message: 'Record added under user account.', data: inserted });
 });
 
 app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
@@ -3196,12 +2300,6 @@ app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
   if (existing.record_type === 'service_record') {
     merged = normalizeServiceRecordPayload(merged);
   }
-  if (existing.record_type === 'certificate') {
-    const serialVal = String(merged.serial_no || merged.serial_number || merged.certificate_no || '').trim();
-    if (serialVal) {
-      merged.qr_code = buildSiteCertificateQrUrl(serialVal);
-    }
-  }
   const { data: updated, error } = await supabase
     .from('user_records')
     .update({ payload: merged, updated_at: new Date().toISOString() })
@@ -3209,14 +2307,7 @@ app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
     .select('id, user_id, record_type, payload, created_at, updated_at')
     .single();
   if (error || !updated) return res.status(500).json({ message: 'Failed to update record.' });
-  let qrMeta: { qr_url?: string; qr_data_url?: string } = {};
-  if (existing.record_type === 'certificate') {
-    const serialVal = String(merged.serial_no || merged.serial_number || merged.certificate_no || '').trim();
-    if (serialVal) {
-      qrMeta = await generateCertificateQrAssets(serialVal);
-    }
-  }
-  return res.status(200).json({ message: 'Record updated.', data: { ...updated, ...qrMeta } });
+  return res.status(200).json({ message: 'Record updated.', data: updated });
 });
 
 app.delete('/api/admin/records/:recordId', async (req: Request, res: Response) => {
@@ -3230,139 +2321,13 @@ app.delete('/api/admin/records/:recordId', async (req: Request, res: Response) =
 });
 
 // Admin Verified Certificates CRUD (public.certificates)
-async function upsertCertBirthDateMeta(
-  supabase: SupabaseClient,
-  serialNumber: string,
-  birthDate: string
-): Promise<void> {
-  const cleanSerial = String(serialNumber || '').trim().toUpperCase();
-  const cleanDob = String(birthDate || '').trim();
-  if (!cleanSerial) return;
-  try {
-    const { data: rows } = await supabase
-      .from('user_records')
-      .select('id, payload')
-      .eq('record_type', 'cert_meta');
-    const existing = (rows || []).find(
-      (r: any) => String(r?.payload?.serial_number || '').trim().toUpperCase() === cleanSerial
-    );
-    if (existing) {
-      await supabase
-        .from('user_records')
-        .update({
-          payload: { ...(existing.payload || {}), serial_number: cleanSerial, birth_date: cleanDob },
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existing.id);
-      return;
-    }
-    if (!cleanDob) return;
-    const anchor = await getAnchorUserForGlobalSchedules(supabase);
-    if (!anchor) return;
-    await supabase.from('user_records').insert({
-      user_id: anchor.id,
-      user_email: anchor.email,
-      record_type: 'cert_meta',
-      payload: { serial_number: cleanSerial, birth_date: cleanDob },
-    });
-  } catch {
-    // Non-fatal optional metadata store
-  }
-}
-
 app.get('/api/admin/certificates', async (req: Request, res: Response) => {
   const ctx = await requireAdmin(req, res);
   if (!ctx) return;
   const { supabase } = ctx;
-  const [certsRes, usersRes, metaRes] = await Promise.all([
-    supabase.from('certificates').select('*').order('updated_at', { ascending: false }),
-    supabase.from('users').select('id, first_name, middle_name, last_name, suffix, birth_date, photo'),
-    supabase.from('user_records').select('user_id, record_type, payload').in('record_type', ['cert_meta', 'certificate']),
-  ]);
-  if (certsRes.error) return res.status(500).json({ message: 'Failed to load verified certificates.' });
-
-  const userById: Record<string, any> = {};
-  const userByName: Record<string, any> = {};
-  for (const u of usersRes.data || []) {
-    userById[u.id] = u;
-    const normName = [u.first_name, u.middle_name, u.last_name, u.suffix]
-      .filter(Boolean)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toUpperCase();
-    if (normName) userByName[normName] = u;
-  }
-
-  const dobBySerial: Record<string, string> = { '66870975': 'August 15, 1994' };
-  for (const rec of metaRes.data || []) {
-    const p = rec?.payload || {};
-    if (rec.record_type === 'cert_meta') {
-      const sn = String(p.serial_number || '').trim().toUpperCase();
-      if (sn && p.birth_date !== undefined) dobBySerial[sn] = String(p.birth_date || '').trim();
-    } else if (rec.record_type === 'certificate') {
-      const sn = String(p.serial_no || p.serial_number || p.certificate_no || '').trim().toUpperCase();
-      const linkedUser = userById[rec.user_id];
-      const dob = String(p.birth_date || linkedUser?.birth_date || '').trim();
-      if (sn && dob && !dobBySerial[sn]) dobBySerial[sn] = dob;
-    }
-  }
-
-  const enriched = await Promise.all(
-    (certsRes.data || []).map(async (c: any) => {
-      const serialVal = String(c.serial_number || c.certificate_no || '').trim();
-      const serialUpper = serialVal.toUpperCase();
-      const normName = String(c.full_name || '').replace(/\s+/g, ' ').trim().toUpperCase();
-      const matchedUser = userByName[normName];
-      const birthDate = dobBySerial[serialUpper] || String(matchedUser?.birth_date || '').trim();
-      const qrAssets = serialVal ? await generateCertificateQrAssets(serialVal) : { qr_url: '', qr_data_url: '' };
-      return {
-        ...c,
-        birth_date: birthDate,
-        photo: resolveOfficerPhotoUrl([c.photo, c.image_url, c.document_url, matchedUser?.photo], serialVal),
-        qr_url: qrAssets.qr_url,
-        qr_data_url: qrAssets.qr_data_url,
-      };
-    })
-  );
-  return res.status(200).json({ data: enriched });
-});
-
-app.get('/api/admin/qr-code', async (req: Request, res: Response) => {
-  const ctx = await requireAdmin(req, res);
-  if (!ctx) return;
-  const serialNumber = String(req.query.serial_number || req.query.serial || '').trim();
-  if (!serialNumber || serialNumber.length > 128) {
-    return res.status(422).json({ ok: false, message: 'A valid serial number is required to generate a QR code.' });
-  }
-  const qrUrl = buildSiteCertificateQrUrl(serialNumber);
-  try {
-    const [dataUrl, svg] = await Promise.all([
-      QRCode.toDataURL(qrUrl, {
-        width: 420,
-        margin: 3,
-        errorCorrectionLevel: 'M',
-        color: { dark: '#0f172a', light: '#ffffff' },
-      }),
-      QRCode.toString(qrUrl, {
-        type: 'svg',
-        width: 280,
-        margin: 3,
-        errorCorrectionLevel: 'M',
-        color: { dark: '#0f172a', light: '#ffffff' },
-      }),
-    ]);
-    return res.status(200).json({
-      ok: true,
-      serial_number: serialNumber,
-      qr_url: qrUrl,
-      data_url: dataUrl,
-      svg,
-    });
-  } catch (err: any) {
-    console.error('[Admin QR generation error]', err?.message || err);
-    return res.status(500).json({ ok: false, message: 'Failed to generate certificate QR code.' });
-  }
+  const { data, error } = await supabase.from('certificates').select('*').order('updated_at', { ascending: false });
+  if (error) return res.status(500).json({ message: 'Failed to load verified certificates.' });
+  return res.status(200).json({ data: data || [] });
 });
 
 app.post('/api/admin/certificates', async (req: Request, res: Response) => {
@@ -3381,7 +2346,7 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
 
   const parts = fullName.split(/\s+/).filter(Boolean);
   const certNo = String(d.certificate_no || d.certificate_number || serialNumber).trim().toUpperCase();
-  const photoVal = resolveOfficerPhotoUrl([d.photo, d.image_url, d.document_url], serialNumber);
+  const photoVal = String(d.photo || d.image_url || d.document_url || '/officer_image/adamu.png').trim();
   const titleVal = String(d.title_of_certificate || d.function_name || '').trim();
   const funcVal = String(d.function_name || d.title_of_certificate || '').trim();
   const now = new Date().toISOString();
@@ -3410,7 +2375,7 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     document_url: photoVal,
     image_url: photoVal,
     photo: photoVal,
-    qr_code: buildSiteCertificateQrUrl(serialNumber),
+    qr_code: String(d.qr_code || '/static/media/sample-certificate.svg').trim(),
     verification_type: 'certificate',
     created_at: now,
     updated_at: now,
@@ -3421,15 +2386,7 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     console.error('[Admin insert cert error]', error?.message);
     return res.status(500).json({ message: error?.message || 'Failed to add verified certificate.' });
   }
-  const birthDate = String(d.birth_date || '').trim();
-  if (birthDate) {
-    await upsertCertBirthDateMeta(supabase, serialNumber, birthDate);
-  }
-  const qrAssets = await generateCertificateQrAssets(serialNumber);
-  return res.status(201).json({
-    message: 'Verified certificate added to Supabase.',
-    data: { ...inserted, birth_date: birthDate, ...qrAssets },
-  });
+  return res.status(201).json({ message: 'Verified certificate added to Supabase.', data: inserted });
 });
 
 app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
@@ -3480,7 +2437,6 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
     document_url: photoVal,
     image_url: photoVal,
     photo: photoVal,
-    qr_code: buildSiteCertificateQrUrl(serialNumber),
     updated_at: new Date().toISOString(),
   };
 
@@ -3488,15 +2444,7 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
   if (error || !updated) {
     return res.status(500).json({ message: error?.message || 'Failed to update certificate.' });
   }
-  const birthDate = d.birth_date !== undefined ? String(d.birth_date || '').trim() : '';
-  if (d.birth_date !== undefined) {
-    await upsertCertBirthDateMeta(supabase, serialNumber, birthDate);
-  }
-  const qrAssets = await generateCertificateQrAssets(serialNumber);
-  return res.status(200).json({
-    message: 'Verified certificate updated.',
-    data: { ...updated, ...(d.birth_date !== undefined ? { birth_date: birthDate } : {}), ...qrAssets },
-  });
+  return res.status(200).json({ message: 'Verified certificate updated.', data: updated });
 });
 
 app.delete('/api/admin/certificates/:id', async (req: Request, res: Response) => {
@@ -3790,14 +2738,76 @@ app.get('/verify-recaptcha', (req: Request, res: Response, next) => {
   return next();
 });
 
-// Helper to unwrap site QR code URLs or serial strings
+// Helper to unwrap QR code URLs, JSON payloads, or prefixed serial strings
 function extractQrSerialInput(raw: string): string {
   const trimmed = (raw || '').toString().trim();
   if (!trimmed) return '';
 
-  const strictSite = parseStrictSiteCertificateQrUrl(trimmed);
-  if (strictSite.valid) {
-    return strictSite.serialNumber;
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const val =
+        parsed?.serial_number ||
+        parsed?.serialNumber ||
+        parsed?.certificate_number ||
+        parsed?.certificateNumber ||
+        parsed?.certificate_no ||
+        parsed?.certificateNo ||
+        parsed?.serial ||
+        parsed?.code ||
+        parsed?.cert ||
+        parsed?.srn;
+      if (val) return String(val).trim();
+    } catch {
+      // ignore invalid JSON and continue
+    }
+  }
+
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.includes('?') ||
+    trimmed.startsWith('/') ||
+    /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(trimmed)
+  ) {
+    try {
+      const normalized =
+        /^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')
+          ? trimmed
+          : `https://${trimmed}`;
+      const url = new URL(normalized, 'https://online-appointment.marina.gov.ph');
+      const sp = url.searchParams;
+      const paramVal =
+        sp.get('serial_number') ||
+        sp.get('serial') ||
+        sp.get('certificate_number') ||
+        sp.get('certificate_no') ||
+        sp.get('code') ||
+        sp.get('cert') ||
+        sp.get('srn') ||
+        sp.get('id');
+      if (paramVal && paramVal.trim()) {
+        return paramVal.trim();
+      }
+      const segments = url.pathname.split('/').filter(Boolean);
+      for (let i = 0; i < segments.length - 1; i++) {
+        const seg = segments[i].toLowerCase();
+        if (seg === 'verify' || seg === 'verify-qr-code' || seg === 'certificate' || seg === 'cert') {
+          const nextSeg = segments[i + 1];
+          if (nextSeg && nextSeg.toLowerCase() !== 'verify-qr-code') {
+            return decodeURIComponent(nextSeg).trim();
+          }
+        }
+      }
+    } catch {
+      // ignore URL parse error and continue
+    }
+  }
+
+  const labelMatch = trimmed.match(
+    /(?:serial\s*(?:no\.?|number)?|certificate\s*(?:no\.?|number)?|cert\s*no\.?)\s*[:=#-]\s*([A-Za-z0-9._/-]+)/i
+  );
+  if (labelMatch?.[1]) {
+    return labelMatch[1].trim();
   }
 
   return trimmed;
@@ -3816,33 +2826,7 @@ const handleCertificateVerification = async (req: Request, res: Response) => {
     query.id_number ||
     ''
   ).toString().trim();
-
-  const verificationMode = String(query.verification_mode || '').trim().toLowerCase();
-  const qrPayload = String(query.qr_payload || '').trim();
-  const looksLikeQrPayload =
-    Boolean(qrPayload) ||
-    verificationMode === 'qr' ||
-    /^https?:\/\//i.test(rawSerialInput) ||
-    rawSerialInput.includes('?') ||
-    rawSerialInput.startsWith('{');
-
-  let serialNumber = '';
-  if (looksLikeQrPayload) {
-    const candidate = qrPayload || rawSerialInput;
-    const parsedQr = parseStrictSiteCertificateQrUrl(candidate);
-    if (!parsedQr.valid) {
-      return res.status(422).json({
-        status: 422,
-        ok: false,
-        data: {},
-        error: 'Invalid QR code',
-        message: 'Invalid QR code. Only QR codes generated from this site can be verified.',
-      });
-    }
-    serialNumber = parsedQr.serialNumber;
-  } else {
-    serialNumber = extractQrSerialInput(rawSerialInput);
-  }
+  const serialNumber = extractQrSerialInput(rawSerialInput);
 
   let verificationType = (query.verification_type || query.type || '').toString().trim();
 
@@ -3868,13 +2852,6 @@ const handleCertificateVerification = async (req: Request, res: Response) => {
 
   const result = await buildCertificatePayloadAsync(serialNumber, verificationType);
   if (!result.ok) {
-    if (looksLikeQrPayload) {
-      return res.status(404).json({
-        ...result,
-        error: 'Invalid QR code',
-        message: 'Invalid QR code. Certificate not found.',
-      });
-    }
     return res.status(404).json(result);
   }
   return res.status(200).json(result);
@@ -3898,9 +2875,6 @@ app.post('/api/sirb/verify', handleCertificateVerification);
 
 // Static assets routes (serve primary BASE_DIR/static before public)
 app.use('/officer_image', express.static(path.join(BASE_DIR, 'officer_image')));
-app.use('/officer_image', (_req: Request, res: Response) => {
-  res.status(404).end();
-});
 app.use('/static', express.static(path.join(BASE_DIR, 'static'), {
   setHeaders: (res, filePath) => {
     if (filePath.includes('.chunk.js') || filePath.includes('.chunk.css') || filePath.includes('browser-db-auth') || filePath.includes('admin-panel') || filePath.includes('logo-data')) {
@@ -3961,11 +2935,8 @@ app.get('/', serveMarineIndex);
 app.get('/index.html', serveMarineIndex);
 app.get(
   [
-    '/register',
     '/register-new',
-    '/register-sirb',
     '/signup',
-    '/identifier',
     '/forgot-password',
     '/resend-verification',
     '/verify',
@@ -3982,29 +2953,6 @@ const isServerless = Boolean(process.env.VERCEL || process.env.NOW_REGION || pro
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production' && !isServerless) {
-    app.get('*', (req: Request, res: Response, next: any) => {
-      const p = String(req.path || '');
-      if (
-        p === '/hello' ||
-        p === '/test-resend' ||
-        p.startsWith('/api/') ||
-        p.startsWith('/ste/') ||
-        p.startsWith('/pub/') ||
-        p.startsWith('/static/') ||
-        p.startsWith('/assets/') ||
-        p.startsWith('/officer_image/') ||
-        p.startsWith('/src/') ||
-        p.startsWith('/@') ||
-        p.startsWith('/node_modules/') ||
-        /\.[a-z0-9]{1,8}$/i.test(p)
-      ) {
-        return next();
-      }
-      if (req.accepts('html')) {
-        return serveMarineIndex(req, res);
-      }
-      return next();
-    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
@@ -4015,23 +2963,10 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const rootDistPath = path.join(process.cwd(), 'dist');
     const distPath = path.join(BASE_DIR, 'dist');
-    if (fs.existsSync(rootDistPath)) {
-      app.use('/assets', express.static(path.join(rootDistPath, 'assets')));
-      app.use('/src/assets', express.static(path.join(rootDistPath, 'src', 'assets')));
-    }
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath));
     }
-    app.get(['/hello', '/test-resend'], (_req, res) => {
-      const viteDistIndex = path.join(rootDistPath, 'index.html');
-      if (fs.existsSync(viteDistIndex)) {
-        res.sendFile(viteDistIndex);
-      } else {
-        res.sendFile(path.join(process.cwd(), 'index.html'));
-      }
-    });
     app.get('*', (_req, res) => {
       const distIndex = path.join(distPath, 'index.html');
       if (fs.existsSync(distIndex)) {
@@ -4059,22 +2994,12 @@ if (!isServerless) {
   }
   app.get('*', (_req, res) => {
     const distIndex = path.join(distPath, 'index.html');
-    const baseIndex = path.join(BASE_DIR, 'index.html');
     if (fs.existsSync(distIndex)) {
-      return res.sendFile(distIndex);
+      res.sendFile(distIndex);
+    } else {
+      res.sendFile(path.join(BASE_DIR, 'index.html'));
     }
-    if (fs.existsSync(baseIndex)) {
-      return res.sendFile(baseIndex);
-    }
-    return res.status(404).json({ message: 'Route not found.' });
   });
 }
-
-app.use((err: any, _req: Request, res: Response, _next: any) => {
-  console.error('[Express error]', err?.message || err);
-  if (!res.headersSent) {
-    res.status(500).json({ message: 'Internal server error.' });
-  }
-});
 
 export default app;

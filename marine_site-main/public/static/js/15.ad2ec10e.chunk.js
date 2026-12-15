@@ -804,16 +804,7 @@
                                   alt: t.get("photo"),
                                 }),
                               ),
-                              s.a.createElement(
-                                "div",
-                                { style: { marginTop: 10 } },
-                                s.a.createElement(f.a, {
-                                  src: E.a,
-                                  className: "img-thumbnail",
-                                  width: "200",
-                                  alt: "",
-                                }),
-                              ),
+                              null,
                             ),
                             s.a.createElement(
                               "div",
@@ -1800,16 +1791,7 @@
                                   alt: t.get("photo"),
                                 }),
                               ),
-                              d.a.createElement(
-                                "div",
-                                { style: { marginTop: 10 } },
-                                d.a.createElement(g.a, {
-                                  src: w.a,
-                                  className: "img-thumbnail",
-                                  width: "200",
-                                  alt: "",
-                                }),
-                              ),
+                              null,
                             ),
                             d.a.createElement(
                               "div",
@@ -2178,23 +2160,6 @@
           return (
             Object(s.a)(A, e),
             Object(r.a)(A, [
-              {
-                key: "componentDidMount",
-                value: function () {
-                  try {
-                    if ("undefined" != typeof window && window.location && window.location.search) {
-                      var params = new URLSearchParams(window.location.search);
-                      var serialParam = params.get("https/serial_number") || params.get("serial_number");
-                      if (serialParam && String(serialParam).trim()) {
-                        this.setState({
-                          type: "serial_number",
-                          serial_number: String(serialParam).trim().toUpperCase(),
-                        });
-                      }
-                    }
-                  } catch (err) {}
-                },
-              },
               {
                 key: "render",
                 value: function () {
