@@ -6,6 +6,6 @@
   .rbc-toolbar button{padding:.3rem .65rem;font-size:13px;}
   .rbc-month-view{min-height:420px;overflow-x:auto;}
 }
-@media (max-width: 767.98px){.bg-wrapper .header img,.index-wrapper header img,.bg-wrapper a[href="/"] img,.bg-wrapper a[href="index.html"] img{max-width:100px !important;width:100px !important;height:auto !important;}.bg-wrapper .header{margin-bottom:15px !important;}}
-@media (max-width: 480px){.bg-wrapper .header img,.index-wrapper header img,.bg-wrapper a[href="/"] img,.bg-wrapper a[href="index.html"] img{max-width:85px !important;width:85px !important;height:auto !important;}}
+@media (max-width: 767.98px){.header img,header img,a[href="/"] img{max-width:100px !important;width:100px !important;height:auto !important;}.header{margin-bottom:15px !important;}}
+@media (max-width: 480px){.header img,header img,a[href="/"] img{max-width:85px !important;width:85px !important;height:auto !important;}}
 

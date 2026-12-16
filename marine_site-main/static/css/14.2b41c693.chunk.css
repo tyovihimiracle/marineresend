@@ -798,7 +798,7 @@
   color: #0056b3;
 }
 
-@media (min-width: 940px) {
+@media (min-width: 992px) {
   .mismo-portal-bg .container {
     max-width: min(94vw, 1140px) !important;
     width: 100%;
@@ -833,7 +833,7 @@
   }
 }
 
-@media (min-width: 940px) and (max-width: 1199.98px) {
+@media (min-width: 992px) and (max-width: 1199.98px) {
   .mismo-portal-bg .profile-head-nav .nav-link {
     font-size: 11.5px;
     padding: 14px 12px;
@@ -858,7 +858,7 @@
   }
 }
 
-@media (min-width: 768px) and (max-width: 939.98px) {
+@media (min-width: 768px) and (max-width: 991.98px) {
   .mismo-portal-bg {
     overflow-x: hidden;
   }
@@ -1651,6 +1651,9 @@
 .adm-col-span-3 {
   grid-column: span 3;
 }
+.adm-col-span-4 {
+  grid-column: span 4;
+}
 .adm-field {
   display: flex;
   flex-direction: column;
@@ -1868,7 +1871,176 @@
   line-height: 1.5;
 }
 
-@media (max-width: 939.98px) {
+/* Certificate QR Code UI */
+.adm-qr-thumb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.adm-qr-thumb-btn:hover {
+  background: #eff6ff;
+  border-color: #0066cc;
+  color: #0066cc;
+}
+.adm-qr-thumb {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border: 1px solid #e2e8f0;
+  border-radius: 3px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+.adm-qr-form-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-top: 4px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+}
+.adm-qr-form-info {
+  min-width: 0;
+  flex: 1;
+}
+.adm-qr-url-preview {
+  font-size: 11px;
+  word-break: break-all;
+  margin-top: 2px;
+}
+.adm-qr-modal-box {
+  max-width: 460px;
+}
+.adm-qr-meta {
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.adm-qr-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: #334155;
+}
+.adm-qr-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+.adm-qr-img {
+  width: 240px;
+  height: 240px;
+  max-width: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: block;
+}
+.adm-qr-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-qr-url-row .adm-input {
+  font-size: 11px;
+  background: #f8fafc;
+}
+.adm-qr-url-row .adm-btn {
+  flex-shrink: 0;
+}
+.adm-qr-strip-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.adm-cert-modal-box {
+  max-width: 920px;
+}
+.adm-cert-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+.adm-cert-meta-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.adm-cert-dob-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.adm-cert-dob-input {
+  width: 155px !important;
+  height: 28px !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+}
+.adm-cert-edit-input {
+  width: 175px !important;
+  height: 28px !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+}
+.adm-cert-stage {
+  display: block;
+  text-align: center;
+  padding: 20px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  max-height: 76vh;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+.adm-cert-sheet-img,
+.adm-cert-sheet-svg {
+  width: 100%;
+  max-width: 780px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  background: #f7ecc3;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.14);
+  text-rendering: geometricPrecision;
+  shape-rendering: geometricPrecision;
+}
+
+@media (max-width: 991.98px) {
   .adm-shell {
     flex-direction: column;
     min-height: auto;
@@ -1911,7 +2083,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .adm-col-span-2,
-  .adm-col-span-3 {
+  .adm-col-span-3,
+  .adm-col-span-4 {
     grid-column: span 2;
   }
   .adm-modal-lg {
@@ -1926,8 +2099,16 @@
     grid-template-columns: 1fr;
   }
   .adm-col-span-2,
-  .adm-col-span-3 {
+  .adm-col-span-3,
+  .adm-col-span-4 {
     grid-column: span 1;
+  }
+  .adm-qr-form-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .adm-cert-stage {
+    padding: 6px;
   }
 }
 
@@ -2398,7 +2579,7 @@
 .adm-venue-davao { background: #dbd74b; color: #1e293b; }
 .adm-venue-cebu { background: #0a800a; color: #ffffff; }
 
-@media (max-width: 939.98px) {
+@media (max-width: 991.98px) {
   .mismo-vac-card {
     padding: 16px 18px;
   }
