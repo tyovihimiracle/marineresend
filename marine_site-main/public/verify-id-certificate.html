@@ -43,7 +43,7 @@
         visibility: visible !important;
         opacity: 1 !important;
       }
-      @media (min-width: 768px) and (max-width: 991.98px) {
+      @media (min-width: 768px) and (max-width: 899.98px) {
         .header img, header img, a[href="/"] img, a[href="index.html"] img {
           max-width: 140px !important;
           width: 140px !important;
@@ -116,7 +116,7 @@ html, body {
   margin: 0 auto !important;
 }
 
-@media (min-width: 992px) {
+@media (min-width: 900px) {
   .index-wrapper {
     display: flex !important;
     align-items: center !important;
@@ -159,7 +159,7 @@ html, body {
   }
 }
 
-@media (min-width: 768px) and (max-width: 991.98px) {
+@media (min-width: 768px) and (max-width: 899.98px) {
   .index-wrapper {
     display: flex !important;
     align-items: center !important;
@@ -372,7 +372,7 @@ html, body {
         visibility: visible !important;
         opacity: 1 !important;
       }
-      @media (min-width: 768px) and (max-width: 991.98px) {
+      @media (min-width: 768px) and (max-width: 899.98px) {
         .header img, header img, a[href="/"] img, a[href="index.html"] img {
           max-width: 140px !important;
           width: 140px !important;
@@ -830,6 +830,33 @@ html, body {
         data.Function = resolved;
         data.FUNCTION = resolved;
         if (!Array.isArray(data.functions) || data.functions.length === 0) data.functions = [resolved];
+      }
+      var splitEntries = function (raw) {
+        if (Array.isArray(raw)) {
+          return raw.map(function (x) { return String(x == null ? '' : x).trim().replace(/^[•●▪]\s*/, ''); }).filter(function (x) { return x && x !== '--'; });
+        }
+        if (typeof raw === 'string') {
+          var tr = raw.trim();
+          if (!tr || tr === '--') return [];
+          if (tr.indexOf('[') === 0 && tr.lastIndexOf(']') === tr.length - 1) {
+            try { var p = JSON.parse(tr); if (Array.isArray(p)) return splitEntries(p); } catch (e) {}
+          }
+          if (tr.indexOf('\n') !== -1) return tr.split(/\r?\n/).map(function (x) { return x.trim().replace(/^(?:[•●▪\-*]\s+)/, ''); }).filter(function (x) { return x && x !== '--'; });
+          if (tr.indexOf(';') !== -1) return tr.split(';').map(function (x) { return x.trim().replace(/^(?:[•●▪\-*]\s+)/, ''); }).filter(function (x) { return x && x !== '--'; });
+          return [tr];
+        }
+        return [];
+      };
+      var capList = splitEntries(data.capacities || data.Capacities || data.capacity || data.Capacity);
+      if (capList.length > 0) {
+        data.capacities = capList;
+        data.Capacities = capList;
+        data.capacity = capList.join('\n');
+        data.Capacity = data.capacity;
+      }
+      var limList = splitEntries(data.limitations || data.Limitations || data.limitation);
+      if (limList.length > 0) {
+        data.limitations = limList;
       }
     }
     return payload;

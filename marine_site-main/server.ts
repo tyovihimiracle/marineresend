@@ -10,14 +10,17 @@ import QRCode from 'qrcode';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), 'marine_site-main', '.env') });
+dotenv.config({ path: path.resolve(process.cwd(), 'marineresend-main', 'marine_site-main', '.env') });
 
 const app = express();
-const PORT = 3000;
-const BASE_DIR = fs.existsSync(path.join(process.cwd(), 'marine_site-main', 'index.html'))
-  ? path.join(process.cwd(), 'marine_site-main')
-  : fs.existsSync(path.join(process.cwd(), 'marinaclone-main', 'verify-id-certificate.html'))
-    ? path.join(process.cwd(), 'marinaclone-main')
-    : process.cwd();
+const PORT = Number(process.env.PORT) || 3000;
+const BASE_DIR = fs.existsSync(path.join(process.cwd(), 'marineresend-main', 'marine_site-main', 'index.html'))
+  ? path.join(process.cwd(), 'marineresend-main', 'marine_site-main')
+  : fs.existsSync(path.join(process.cwd(), 'marine_site-main', 'index.html'))
+    ? path.join(process.cwd(), 'marine_site-main')
+    : fs.existsSync(path.join(process.cwd(), 'marinaclone-main', 'verify-id-certificate.html'))
+      ? path.join(process.cwd(), 'marinaclone-main')
+      : process.cwd();
 
 // Parse JSON and urlencoded request bodies
 app.use(express.json({ limit: '15mb' }));
@@ -760,16 +763,62 @@ function extractRegulation(doc: Record<string, any>): string {
   return String(doc.regulation_no || doc['Regulation No.'] || doc.regulation || doc.regulation_number || doc.Regulation || '').trim();
 }
 
-function extractCapacity(doc: Record<string, any>): string {
-  if (!doc || typeof doc !== 'object') return '';
+function normalizeCapacityArray(raw: any): string[] {
+  if (raw === undefined || raw === null) return [];
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => String(item ?? '').trim().replace(/^[•●▪]\s*/, ''))
+      .filter((item) => item.length > 0 && item !== '--');
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '--') return [];
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return normalizeCapacityArray(parsed);
+      } catch (_) {}
+    }
+    if (trimmed.includes('\n')) {
+      return trimmed
+        .split(/\r?\n/)
+        .map((s) => s.trim().replace(/^(?:[•●▪\-*]\s+)/, ''))
+        .filter((s) => s.length > 0 && s !== '--');
+    }
+    if (trimmed.includes(';')) {
+      return trimmed
+        .split(';')
+        .map((s) => s.trim().replace(/^(?:[•●▪\-*]\s+)/, ''))
+        .filter((s) => s.length > 0 && s !== '--');
+    }
+    return [trimmed];
+  }
+  const str = String(raw).trim();
+  return str && str !== '--' ? [str] : [];
+}
+
+function extractCapacities(doc: Record<string, any>): string[] {
+  if (!doc || typeof doc !== 'object') return [];
+  const rawArr = doc.capacities ?? doc.Capacities ?? doc.CAPACITIES;
+  if (rawArr !== undefined && rawArr !== null) {
+    const parsed = normalizeCapacityArray(rawArr);
+    if (parsed.length > 0) return parsed;
+  }
   for (const [key, val] of Object.entries(doc)) {
     if (val === undefined || val === null || val === '') continue;
     const k = key.toLowerCase().replace(/[-_\s:()]+/g, '');
-    if (k === 'capacity' || k === 'rank' || k === 'position') {
-      return String(val).trim();
+    if (k === 'capacities' || k === 'capacity' || k === 'rank' || k === 'position') {
+      const parsed = normalizeCapacityArray(val);
+      if (parsed.length > 0) return parsed;
     }
   }
-  return String(doc.capacity || doc.Capacity || doc.CAPACITY || '').trim();
+  return normalizeCapacityArray(doc.capacity || doc.Capacity || doc.CAPACITY || '');
+}
+
+function extractCapacity(doc: Record<string, any>): string {
+  const list = extractCapacities(doc);
+  if (list.length > 0) return list.join('\n');
+  return '';
 }
 
 const SITE_QR_ORIGIN = 'https://online-appointmentmarinagov.ph';
@@ -870,6 +919,7 @@ async function fetchFromSupabase(identifier: string, _verificationType?: string)
         return {
           ...row,
           function: row.function_name || row.function || '',
+          capacities: extractCapacities(row),
           qr_code: buildSiteCertificateQrUrl(row.serial_number || row.certificate_no || clean),
         };
       }
@@ -912,8 +962,11 @@ async function fetchFromSupabase(identifier: string, _verificationType?: string)
       const certNoVal = String(p.certificate_no || p.certificate_number || serialVal).trim();
       const certTitle = String(p.name || p.title_of_certificate || p.type || 'Certificate').trim();
       const ownerPhoto = resolveOfficerPhotoUrl([owner?.photo, p.photo, p.image_url, p.document_url], serialVal);
-      const rawLim = String(p.limitation || '').trim();
-      const limArr = rawLim && rawLim.toUpperCase() !== 'NONE' ? [rawLim] : [];
+      const limArr = extractLimitations(p);
+      const capArr = extractCapacities({
+        capacities: p.capacities,
+        capacity: p.capacity || owner?.rank_coc_name || owner?.rank_name || '',
+      });
 
       return {
         id: rec.id,
@@ -930,7 +983,8 @@ async function fetchFromSupabase(identifier: string, _verificationType?: string)
         function: certTitle,
         level_of_responsibility: String(p.level_of_responsibility || 'Operational').trim(),
         regulation_no: String(p.regulation_no || '--').trim(),
-        capacity: String(owner?.rank_coc_name || owner?.rank_name || p.capacity || '--').trim(),
+        capacity: capArr.length > 0 ? capArr.join('\n') : '--',
+        capacities: capArr,
         status: String(p.status || p.bucket_status || 'VALID').trim().toUpperCase(),
         issue_date: String(p.date_issued || '').trim(),
         expiry_date: String(p.date_expired || '').trim(),
@@ -1022,7 +1076,8 @@ async function buildCertificatePayloadAsync(serialNumber: string, verificationTy
     const middleName = doc.middle_name || (parts.length > 2 ? parts.slice(1, -1).join(' ') : '');
 
     const limitations = extractLimitations(doc);
-    const rawCapacity = extractCapacity(doc) || doc.capacity || doc.Capacity || doc.CAPACITY || '';
+    const capacities = extractCapacities(doc);
+    const rawCapacity = capacities.length > 0 ? capacities.join('\n') : (extractCapacity(doc) || doc.capacity || doc.Capacity || doc.CAPACITY || '');
     const rawFunction = extractFunction(doc);
     const rawTitle = extractCertificateTitle(doc);
     const rawLevel = extractLevel(doc) || doc.level_of_responsibility || doc['Level of Responsibility'] || doc.level || doc.Level || '';
@@ -1075,6 +1130,8 @@ async function buildCertificatePayloadAsync(serialNumber: string, verificationTy
       regulation_number: rawReg,
       capacity: rawCapacity,
       Capacity: rawCapacity,
+      capacities,
+      Capacities: capacities,
       status: doc.status || doc.Status || 'VALID',
       Status: doc.status || doc.Status || 'VALID',
       issue_date: doc.issue_date || doc.date_issued || doc.dateIssued || '',
@@ -2680,12 +2737,24 @@ async function requireAdmin(req: Request, res: Response): Promise<{ user: Record
 
 function normalizeLimitationArray(raw: any): string[] {
   if (Array.isArray(raw)) {
-    const items = raw.map((x) => String(x || '').trim()).filter(Boolean);
+    const items = raw
+      .map((x) => String(x || '').trim().replace(/^[•●▪]\s*/, ''))
+      .filter(Boolean);
     return items.length > 0 ? items : ['NONE'];
   }
   const str = String(raw || '').trim();
   if (!str) return ['NONE'];
-  const items = str.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+  if (str.startsWith('[') && str.endsWith(']')) {
+    try {
+      const parsed = JSON.parse(str);
+      if (Array.isArray(parsed)) return normalizeLimitationArray(parsed);
+    } catch (_) {}
+  }
+  if (str.includes('\n')) {
+    const items = str.split(/\r?\n/).map((s) => s.trim().replace(/^(?:[•●▪\-*]\s+)/, '')).filter(Boolean);
+    return items.length > 0 ? items : ['NONE'];
+  }
+  const items = str.split(/[\n;]+/).map((s) => s.trim()).filter(Boolean);
   return items.length > 0 ? items : ['NONE'];
 }
 
@@ -3124,6 +3193,16 @@ app.post('/api/admin/users/:id/records', async (req: Request, res: Response) => 
   if (recordType === 'service_record') {
     payload = normalizeServiceRecordPayload(payload);
   }
+  if (recordType === 'certificate') {
+    const capArr = normalizeCapacityArray(payload.capacities !== undefined ? payload.capacities : payload.capacity);
+    payload.capacities = capArr;
+    payload.capacity = capArr.join('\n');
+    const limArr = normalizeLimitationArray(payload.limitations !== undefined ? payload.limitations : payload.limitation);
+    payload.limitations = limArr;
+    payload.limitation = limArr.join('\n');
+    const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
+    if (serialVal) payload.qr_code = buildSiteCertificateQrUrl(serialVal);
+  }
   const { data: targetUser } = await supabase.from('users').select('id, email').eq('id', userId).maybeSingle();
   if (!targetUser) return res.status(404).json({ message: 'Target user not found.' });
 
@@ -3152,12 +3231,6 @@ app.post('/api/admin/users/:id/records', async (req: Request, res: Response) => 
   }
   if (recordType === 'appointment' && !payload.reference_no) {
     payload.reference_no = `MISMO-${crypto.randomInt(100000, 999999)}`;
-  }
-  if (recordType === 'certificate') {
-    const serialVal = String(payload.serial_no || payload.serial_number || payload.certificate_no || '').trim();
-    if (serialVal) {
-      payload.qr_code = buildSiteCertificateQrUrl(serialVal);
-    }
   }
 
   const { data: inserted, error } = await supabase
@@ -3197,6 +3270,12 @@ app.put('/api/admin/records/:recordId', async (req: Request, res: Response) => {
     merged = normalizeServiceRecordPayload(merged);
   }
   if (existing.record_type === 'certificate') {
+    const capArr = normalizeCapacityArray(merged.capacities !== undefined ? merged.capacities : merged.capacity);
+    merged.capacities = capArr;
+    merged.capacity = capArr.join('\n');
+    const limArr = normalizeLimitationArray(merged.limitations !== undefined ? merged.limitations : merged.limitation);
+    merged.limitations = limArr;
+    merged.limitation = limArr.join('\n');
     const serialVal = String(merged.serial_no || merged.serial_number || merged.certificate_no || '').trim();
     if (serialVal) {
       merged.qr_code = buildSiteCertificateQrUrl(serialVal);
@@ -3318,6 +3397,8 @@ app.get('/api/admin/certificates', async (req: Request, res: Response) => {
       const qrAssets = serialVal ? await generateCertificateQrAssets(serialVal) : { qr_url: '', qr_data_url: '' };
       return {
         ...c,
+        capacities: extractCapacities(c),
+        limitations: extractLimitations(c),
         birth_date: birthDate,
         photo: resolveOfficerPhotoUrl([c.photo, c.image_url, c.document_url, matchedUser?.photo], serialVal),
         qr_url: qrAssets.qr_url,
@@ -3376,14 +3457,14 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
   if (!serialNumber) return res.status(422).json({ message: 'Serial number is required.' });
   if (!fullName) return res.status(422).json({ message: 'Full name is required.' });
 
-  const { data: existing } = await supabase.from('certificates').select('id').eq('serial_number', serialNumber).maybeSingle();
-  if (existing) return res.status(422).json({ message: `Certificate with serial number "${serialNumber}" already exists.` });
-
   const parts = fullName.split(/\s+/).filter(Boolean);
   const certNo = String(d.certificate_no || d.certificate_number || serialNumber).trim().toUpperCase();
   const photoVal = resolveOfficerPhotoUrl([d.photo, d.image_url, d.document_url], serialNumber);
   const titleVal = String(d.title_of_certificate || d.function_name || '').trim();
   const funcVal = String(d.function_name || d.title_of_certificate || '').trim();
+  const capacityArr = normalizeCapacityArray(d.capacities !== undefined ? d.capacities : d.capacity);
+  const capacityStr = capacityArr.join('\n');
+  const limitationsArr = normalizeLimitationArray(d.limitations !== undefined ? d.limitations : d.limitation);
   const now = new Date().toISOString();
 
   const payload = {
@@ -3400,12 +3481,12 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     function_name: funcVal,
     level_of_responsibility: String(d.level_of_responsibility || 'Operational').trim(),
     regulation_no: String(d.regulation_no || '').trim(),
-    capacity: String(d.capacity || '').trim(),
+    capacity: capacityStr,
     status: String(d.status || 'VALID').trim().toUpperCase(),
     issue_date: String(d.issue_date || '').trim(),
     expiry_date: String(d.expiry_date || '').trim(),
     revalidation_date: String(d.revalidation_date || '--').trim() || '--',
-    limitations: normalizeLimitationArray(d.limitations),
+    limitations: limitationsArr,
     remarks: String(d.remarks || 'Verified MARINA MISMO Record').trim(),
     document_url: photoVal,
     image_url: photoVal,
@@ -3415,20 +3496,23 @@ app.post('/api/admin/certificates', async (req: Request, res: Response) => {
     created_at: now,
     updated_at: now,
   };
+  const birthDate = String(d.birth_date || '').trim();
+
+  const { data: existing } = await supabase.from('certificates').select('id').eq('serial_number', serialNumber).maybeSingle();
+  if (existing) return res.status(422).json({ message: `Certificate with serial number "${serialNumber}" already exists.` });
 
   const { data: inserted, error } = await supabase.from('certificates').insert(payload).select('*').single();
   if (error || !inserted) {
     console.error('[Admin insert cert error]', error?.message);
     return res.status(500).json({ message: error?.message || 'Failed to add verified certificate.' });
   }
-  const birthDate = String(d.birth_date || '').trim();
   if (birthDate) {
     await upsertCertBirthDateMeta(supabase, serialNumber, birthDate);
   }
   const qrAssets = await generateCertificateQrAssets(serialNumber);
   return res.status(201).json({
     message: 'Verified certificate added to Supabase.',
-    data: { ...inserted, birth_date: birthDate, ...qrAssets },
+    data: { ...inserted, capacities: capacityArr, birth_date: birthDate, ...qrAssets },
   });
 });
 
@@ -3437,10 +3521,11 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
   if (!ctx) return;
   const { supabase } = ctx;
   const certId = String(req.params.id || '').trim();
+  const d = req.body || {};
+
   const { data: existing } = await supabase.from('certificates').select('*').eq('id', certId).maybeSingle();
   if (!existing) return res.status(404).json({ message: 'Verified certificate not found.' });
 
-  const d = req.body || {};
   const serialNumber = d.serial_number !== undefined ? String(d.serial_number).trim().toUpperCase() : existing.serial_number;
   if (!serialNumber) return res.status(422).json({ message: 'Serial number is required.' });
   if (serialNumber !== existing.serial_number) {
@@ -3456,6 +3541,11 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
   const photoVal = d.photo !== undefined || d.image_url !== undefined || d.document_url !== undefined
     ? String(d.photo || d.image_url || d.document_url || '').trim()
     : (existing.photo || existing.image_url || existing.document_url);
+  const hasCapUpdate = d.capacities !== undefined || d.capacity !== undefined;
+  const capacityArr = hasCapUpdate
+    ? normalizeCapacityArray(d.capacities !== undefined ? d.capacities : d.capacity)
+    : extractCapacities(existing);
+  const hasLimUpdate = d.limitations !== undefined || d.limitation !== undefined;
 
   const updates = {
     serial_number: serialNumber,
@@ -3470,12 +3560,12 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
     function_name: d.function_name !== undefined ? String(d.function_name).trim() : existing.function_name,
     level_of_responsibility: d.level_of_responsibility !== undefined ? String(d.level_of_responsibility).trim() : existing.level_of_responsibility,
     regulation_no: d.regulation_no !== undefined ? String(d.regulation_no).trim() : existing.regulation_no,
-    capacity: d.capacity !== undefined ? String(d.capacity).trim() : existing.capacity,
+    capacity: hasCapUpdate ? capacityArr.join('\n') : existing.capacity,
     status: d.status !== undefined ? String(d.status).trim().toUpperCase() : existing.status,
     issue_date: d.issue_date !== undefined ? String(d.issue_date).trim() : existing.issue_date,
     expiry_date: d.expiry_date !== undefined ? String(d.expiry_date).trim() : existing.expiry_date,
     revalidation_date: d.revalidation_date !== undefined ? (String(d.revalidation_date).trim() || '--') : existing.revalidation_date,
-    limitations: d.limitations !== undefined ? normalizeLimitationArray(d.limitations) : existing.limitations,
+    limitations: hasLimUpdate ? normalizeLimitationArray(d.limitations !== undefined ? d.limitations : d.limitation) : existing.limitations,
     remarks: d.remarks !== undefined ? String(d.remarks).trim() : existing.remarks,
     document_url: photoVal,
     image_url: photoVal,
@@ -3495,7 +3585,7 @@ app.put('/api/admin/certificates/:id', async (req: Request, res: Response) => {
   const qrAssets = await generateCertificateQrAssets(serialNumber);
   return res.status(200).json({
     message: 'Verified certificate updated.',
-    data: { ...updated, ...(d.birth_date !== undefined ? { birth_date: birthDate } : {}), ...qrAssets },
+    data: { ...updated, capacities: capacityArr, ...(d.birth_date !== undefined ? { birth_date: birthDate } : {}), ...qrAssets },
   });
 });
 
@@ -3957,6 +4047,10 @@ const serveMarineIndex = (_req: Request, res: Response) => {
   res.sendFile(path.join(BASE_DIR, 'index.html'));
 };
 
+app.get('/admin', (_req: Request, res: Response) => {
+  return res.redirect('/signin');
+});
+
 app.get('/', serveMarineIndex);
 app.get('/index.html', serveMarineIndex);
 app.get(
@@ -3980,8 +4074,15 @@ app.get(
 
 const isServerless = Boolean(process.env.VERCEL || process.env.NOW_REGION || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
+const isCompiledBundle =
+  typeof __filename === 'string' && __filename.endsWith('.cjs');
+const isProdRuntime =
+  process.env.NODE_ENV === 'production' ||
+  Boolean(process.env.K_SERVICE) ||
+  isCompiledBundle;
+
 async function startServer() {
-  if (process.env.NODE_ENV !== 'production' && !isServerless) {
+  if (!isProdRuntime && !isServerless) {
     app.get('*', (req: Request, res: Response, next: any) => {
       const p = String(req.path || '');
       if (

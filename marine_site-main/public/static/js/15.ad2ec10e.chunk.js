@@ -923,17 +923,59 @@
                                     null,
                                     s.a.createElement(
                                       "td",
-                                      { style: { width: "20%" } },
+                                      { style: { width: "20%", verticalAlign: "top" } },
                                       s.a.createElement(
                                         "small",
                                         null,
-                                        "Capacity",
+                                        (function () {
+                                          var rawC = t.get("capacities") || t.get("Capacities") || t.get("capacity") || t.get("Capacity");
+                                          var cList = [];
+                                          if (Array.isArray(rawC)) cList = rawC;
+                                          else if (rawC && typeof rawC.toArray === "function") cList = rawC.toArray();
+                                          else if (typeof rawC === "string" && rawC.trim()) {
+                                            var tr = rawC.trim();
+                                            if (tr.indexOf("[") === 0 && tr.lastIndexOf("]") === tr.length - 1) {
+                                              try { var p = JSON.parse(tr); if (Array.isArray(p)) cList = p; } catch (err) {}
+                                            } else if (tr.indexOf("\n") > -1) cList = tr.split(/\r?\n/);
+                                            else if (tr.indexOf(";") > -1) cList = tr.split(";");
+                                            else cList = [tr];
+                                          }
+                                          cList = cList.map(function (x) { return String(x == null ? "" : x).trim().replace(/^(?:[•●▪\-*]\s+)/, ""); }).filter(function (x) { return x !== "" && x !== "--"; });
+                                          return cList.length > 1 ? "Capacities" : "Capacity";
+                                        })(),
                                       ),
                                     ),
                                     s.a.createElement(
                                       "td",
                                       null,
-                                      t.get("capacity") || "--",
+                                      (function () {
+                                        var rawC = t.get("capacities") || t.get("Capacities") || t.get("capacity") || t.get("Capacity");
+                                        var cList = [];
+                                        if (Array.isArray(rawC)) cList = rawC;
+                                        else if (rawC && typeof rawC.toArray === "function") cList = rawC.toArray();
+                                        else if (typeof rawC === "string" && rawC.trim()) {
+                                          var tr = rawC.trim();
+                                          if (tr.indexOf("[") === 0 && tr.lastIndexOf("]") === tr.length - 1) {
+                                            try { var p = JSON.parse(tr); if (Array.isArray(p)) cList = p; } catch (err) {}
+                                          } else if (tr.indexOf("\n") > -1) cList = tr.split(/\r?\n/);
+                                          else if (tr.indexOf(";") > -1) cList = tr.split(";");
+                                          else cList = [tr];
+                                        }
+                                        cList = cList.map(function (x) { return String(x == null ? "" : x).trim().replace(/^(?:[•●▪\-*]\s+)/, ""); }).filter(function (x) { return x !== "" && x !== "--"; });
+                                        if (!cList.length) return "--";
+                                        if (cList.length === 1) return s.a.createElement("span", null, cList[0]);
+                                        return s.a.createElement(
+                                          "ul",
+                                          { className: "pl-3 mb-0", style: { listStyleType: "disc", paddingLeft: "1.25rem", marginBottom: 0, color: "#000" } },
+                                          cList.map(function (item, idx) {
+                                            return s.a.createElement(
+                                              "li",
+                                              { key: "capacity-".concat(idx), style: { marginBottom: idx === cList.length - 1 ? 0 : "0.45rem", lineHeight: 1.45, color: "#000" } },
+                                              item
+                                            );
+                                          })
+                                        );
+                                      })(),
                                     ),
                                   ),
                                   s.a.createElement(
@@ -941,7 +983,7 @@
                                     null,
                                     s.a.createElement(
                                       "td",
-                                      { style: { width: "20%" } },
+                                      { style: { width: "20%", verticalAlign: "top" } },
                                       s.a.createElement(
                                         "small",
                                         null,
@@ -959,21 +1001,29 @@
                                         } else if (lim && typeof lim.toArray === "function") {
                                           list = lim.toArray();
                                         } else if (typeof lim === "string" && lim.trim()) {
-                                          list = [lim.trim()];
+                                          var trL = lim.trim();
+                                          if (trL.indexOf("[") === 0 && trL.lastIndexOf("]") === trL.length - 1) {
+                                            try { var pL = JSON.parse(trL); if (Array.isArray(pL)) list = pL; } catch (err) {}
+                                          } else if (trL.indexOf("\n") > -1) list = trL.split(/\r?\n/);
+                                          else if (trL.indexOf(";") > -1) list = trL.split(";");
+                                          else list = [trL];
                                         } else if (lim && typeof lim === "object") {
                                           try { list = Object.values(lim); } catch(err) {}
                                         }
-                                        list = (list || []).filter(function (x) { return x !== null && x !== undefined && String(x).trim() !== ""; });
+                                        list = (list || []).map(function (x) { return String(x == null ? "" : x).trim().replace(/^(?:[•●▪\-*]\s+)/, ""); }).filter(function (x) { return x !== "" && x !== "--"; });
                                         if (!list || list.length === 0) {
                                           return s.a.createElement("span", null, "--");
                                         }
+                                        if (list.length === 1) {
+                                          return s.a.createElement("span", null, list[0]);
+                                        }
                                         return s.a.createElement(
                                           "ul",
-                                          { className: "pl-3 mb-0" },
+                                          { className: "pl-3 mb-0", style: { listStyleType: "disc", paddingLeft: "1.25rem", marginBottom: 0, color: "#000" } },
                                           list.map(function (e, A) {
                                             return s.a.createElement(
                                               "li",
-                                              { key: "limitation-".concat(A) },
+                                              { key: "limitation-".concat(A), style: { marginBottom: A === list.length - 1 ? 0 : "0.45rem", lineHeight: 1.45, color: "#000" } },
                                               e
                                             );
                                           })

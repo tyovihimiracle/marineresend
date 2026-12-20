@@ -165,10 +165,51 @@
     return [raw];
   }
 
+  function parseAdminListEntries(raw, fallbackItems) {
+    var list = [];
+    if (Array.isArray(raw)) {
+      list = raw.map(function (x) { return String(x == null ? "" : x).trim().replace(/^[•●▪]\s*/, ""); }).filter(Boolean);
+    } else if (typeof raw === "string") {
+      var trimmed = raw.trim();
+      if (trimmed.indexOf("[") === 0 && trimmed.lastIndexOf("]") === trimmed.length - 1) {
+        try {
+          var parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) return parseAdminListEntries(parsed, fallbackItems);
+        } catch (e) {}
+      }
+      if (trimmed.indexOf("\n") > -1) {
+        list = trimmed.split(/\r?\n/).map(function (x) { return x.trim().replace(/^(?:[•●▪\-*]\s+)/, ""); }).filter(Boolean);
+      } else if (trimmed.indexOf(";") > -1) {
+        list = trimmed.split(";").map(function (x) { return x.trim().replace(/^(?:[•●▪\-*]\s+)/, ""); }).filter(Boolean);
+      } else if (trimmed) {
+        list = [trimmed];
+      }
+    }
+    if (!list.length && Array.isArray(fallbackItems) && fallbackItems.length) {
+      return fallbackItems.slice();
+    }
+    return list;
+  }
+
+  function formatCertCapacityLines(cap) {
+    var items = parseAdminListEntries(cap, []);
+    if (!items.length) return ["OFFICER IN CHARGE OF A NAVIGATIONAL WATCH"];
+    if (items.length === 1) return [items[0]];
+    return items.map(function (x) { return "\u2022 " + x; });
+  }
+
+  function formatCapSummary(obj) {
+    var src = obj || {};
+    var items = parseAdminListEntries(src.capacities != null && src.capacities.length ? src.capacities : src.capacity, []);
+    if (!items.length) return src.title_of_certificate || "-";
+    if (items.length === 1) return items[0];
+    return items[0] + " (+" + (items.length - 1) + " more)";
+  }
+
   function formatCertLimitationsLines(lims) {
     var list = Array.isArray(lims)
       ? lims
-      : String(lims || "None").split(/[\n,;]+/);
+      : parseAdminListEntries(lims || "None", ["None"]);
     var cleaned = list
       .map(function (x) { return String(x || "").trim(); })
       .filter(function (x) { return Boolean(x) && x !== "-" && !/^N\/?A$/i.test(x); });
@@ -178,6 +219,9 @@
     });
     if (normalized.length === 1 && normalized[0] === "None") {
       return ["None", "None"];
+    }
+    if (normalized.length > 1) {
+      return normalized.map(function (x) { return "\u2022 " + x; });
     }
     return normalized;
   }
@@ -838,7 +882,7 @@
     var t2HeadH = 54;
 
     mCtx.font = "700 23.5px " + FONT_STACK;
-    var capLines = wrapCanvasLines(mCtx, [String(stcw.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH")], t2Col1 - 42);
+    var capLines = wrapCanvasLines(mCtx, formatCertCapacityLines(stcw.capacityText || "OFFICER IN CHARGE OF A NAVIGATIONAL WATCH"), t2Col1 - 42);
     var lim2Lines = wrapCanvasLines(mCtx, formatCertLimitationsLines(certData.limitations), t2Col2 - 42);
     var isDualNone2 = (lim2Lines.length === 2 && lim2Lines[0] === "None" && lim2Lines[1] === "None");
     var maxT2Lines = Math.max(capLines.length, lim2Lines.length, 1);
@@ -1843,6 +1887,7 @@
         certificate_no: "",
         name: "",
         limitation: "NONE",
+        limitations: ["NONE"],
         serial_no: "",
         date_issued: "",
         date_expired: "",
@@ -1851,6 +1896,7 @@
         level_of_responsibility: "OPERATIONAL",
         regulation_no: "II/1",
         capacity: "",
+        capacities: [""],
         status: "VALID",
         bucket_status: "Valid",
         action: "",
@@ -1926,7 +1972,10 @@
 
   function defaultCertForm(c) {
     var src = c || {};
-    var lims = Array.isArray(src.limitations) ? src.limitations.join(", ") : (src.limitations || "NONE");
+    var limList = parseAdminListEntries(src.limitations != null ? src.limitations : src.limitation, ["NONE"]);
+    var capList = parseAdminListEntries(src.capacities != null && src.capacities.length ? src.capacities : src.capacity, [""]);
+    if (!capList.length) capList = [""];
+    if (!limList.length) limList = ["NONE"];
     return {
       id: src.id || "",
       serial_number: src.serial_number || "",
@@ -1937,13 +1986,14 @@
       function_name: src.function_name || "",
       level_of_responsibility: src.level_of_responsibility || "Operational",
       regulation_no: src.regulation_no || "",
-      capacity: src.capacity || "",
+      capacity: capList.filter(Boolean).join("\n"),
+      capacities: capList,
       status: src.status || "VALID",
       issue_date: src.issue_date || "",
       expiry_date: src.expiry_date || "",
       revalidation_date: src.revalidation_date || "--",
       birth_date: src.birth_date || "",
-      limitations: lims || "NONE",
+      limitations: limList,
       remarks: src.remarks || "Verified MARINA MISMO Record",
       photo: (src.photo && src.photo.indexOf("adamu.png") === -1) ? src.photo : (src.image_url || src.document_url || "")
     };
@@ -2392,11 +2442,19 @@
         ? "/api/admin/records/" + encodeURIComponent(editId)
         : "/api/admin/users/" + encodeURIComponent(detail.user.id) + "/records";
       var method = editId ? "PUT" : "POST";
-      var body = editId
-        ? { payload: self.state.userRecordForm }
-        : { record_type: activeType, payload: self.state.userRecordForm };
-
       var submittedRecForm = Object.assign({}, self.state.userRecordForm);
+      if (activeType === "certificate") {
+        var recCaps = parseAdminListEntries(submittedRecForm.capacities != null ? submittedRecForm.capacities : submittedRecForm.capacity, []);
+        var recLims = parseAdminListEntries(submittedRecForm.limitations != null ? submittedRecForm.limitations : submittedRecForm.limitation, ["NONE"]);
+        submittedRecForm.capacities = recCaps;
+        submittedRecForm.capacity = recCaps.join("\n");
+        submittedRecForm.limitations = recLims;
+        submittedRecForm.limitation = recLims.join("\n");
+      }
+      var body = editId
+        ? { payload: submittedRecForm }
+        : { record_type: activeType, payload: submittedRecForm };
+
       self.setState({ saving: true });
       self.api(url, {
         method: method,
@@ -2430,6 +2488,11 @@
       var url = isEdit ? "/api/admin/certificates/" + encodeURIComponent(self.state.certEditingId) : "/api/admin/certificates";
       var method = isEdit ? "PUT" : "POST";
       var submittedCertForm = Object.assign({}, self.state.certForm);
+      var capArr = parseAdminListEntries(submittedCertForm.capacities != null ? submittedCertForm.capacities : submittedCertForm.capacity, []);
+      var limArr = parseAdminListEntries(submittedCertForm.limitations != null ? submittedCertForm.limitations : submittedCertForm.limitation, ["NONE"]);
+      submittedCertForm.capacities = capArr;
+      submittedCertForm.capacity = capArr.join("\n");
+      submittedCertForm.limitations = limArr;
       self.setState({ saving: true });
       self.api(url, {
         method: method,
@@ -2451,6 +2514,58 @@
         self.setState({ saving: false });
         self.notify("error", "Failed to save certificate.");
       });
+    };
+
+    this.renderMultiEntryEditor = function (label, rawItems, onUpdateList, addButtonLabel, placeholder, colClass) {
+      var items = Array.isArray(rawItems) ? rawItems.slice() : parseAdminListEntries(rawItems, [""]);
+      if (!items.length) items = [""];
+      return React.createElement("div", { className: colClass || "adm-field adm-col-span-3" },
+        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "6px", flexWrap: "wrap" } },
+          React.createElement("label", { className: "adm-label", style: { marginBottom: 0 } }, label + (items.length > 1 ? " (" + items.length + " entries — displayed as bullet points)" : "")),
+          React.createElement("button", {
+            type: "button",
+            className: "adm-btn adm-btn-ghost adm-btn-sm",
+            onClick: function () {
+              var next = items.slice();
+              next.push("");
+              onUpdateList(next);
+            }
+          }, ICONS.plus(13), React.createElement("span", null, addButtonLabel))
+        ),
+        React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+          items.map(function (val, idx) {
+            return React.createElement("div", { key: idx, style: { display: "flex", alignItems: "center", gap: "6px" } },
+              items.length > 1
+                ? React.createElement("span", { style: { color: "#000", fontSize: "16px", lineHeight: 1, width: "12px", textAlign: "center", flexShrink: 0 } }, "\u2022")
+                : null,
+              React.createElement("input", {
+                type: "text",
+                className: "adm-input",
+                style: { flex: 1 },
+                value: val,
+                placeholder: placeholder,
+                onChange: function (ev) {
+                  var next = items.slice();
+                  next[idx] = ev.target.value;
+                  onUpdateList(next);
+                }
+              }),
+              items.length > 1
+                ? React.createElement("button", {
+                    type: "button",
+                    title: "Remove entry",
+                    className: "adm-btn adm-btn-danger-ghost adm-btn-sm",
+                    onClick: function () {
+                      var next = items.slice();
+                      next.splice(idx, 1);
+                      onUpdateList(next.length ? next : [""]);
+                    }
+                  }, ICONS.trash(13))
+                : null
+            );
+          })
+        )
+      );
     };
 
     this.handleSaveExamSchedule = function (ev) {
@@ -3704,9 +3819,37 @@
                               self.renderField("Date Expired", "date_expired", st.userRecordForm.date_expired, setRf, { placeholder: "MM/DD/YYYY" }),
                               self.renderField("Regulation No.", "regulation_no", st.userRecordForm.regulation_no, setRf, { placeholder: "e.g., II/1" }),
                               self.renderField("Level of Responsibility", "level_of_responsibility", st.userRecordForm.level_of_responsibility, setRf, { options: ["OPERATIONAL", "MANAGEMENT", "SUPPORT"] }),
-                              self.renderField("Function", "function_name", st.userRecordForm.function_name, setRf, { colClass: "adm-field adm-col-span-2", placeholder: "e.g., Navigation / Cargo handling and stowage" }),
-                              self.renderField("Capacity", "capacity", st.userRecordForm.capacity, setRf, { colClass: "adm-field adm-col-span-2", placeholder: "e.g., OFFICER IN CHARGE OF A NAVIGATIONAL WATCH" }),
-                              self.renderField("Limitation", "limitation", st.userRecordForm.limitation, setRf),
+                              self.renderField("Function", "function_name", st.userRecordForm.function_name, setRf, { colClass: "adm-field adm-col-span-4", placeholder: "e.g., Navigation / Cargo handling and stowage" }),
+                              self.renderMultiEntryEditor(
+                                "Capacities",
+                                Array.isArray(st.userRecordForm.capacities) ? st.userRecordForm.capacities : parseAdminListEntries(st.userRecordForm.capacity, [""]),
+                                function (nextCaps) {
+                                  self.setState({
+                                    userRecordForm: Object.assign({}, st.userRecordForm, {
+                                      capacities: nextCaps,
+                                      capacity: nextCaps.filter(Boolean).join("\n")
+                                    })
+                                  });
+                                },
+                                "Add Another Capacity",
+                                "e.g., OFFICER IN CHARGE OF A NAVIGATIONAL WATCH",
+                                "adm-field adm-col-span-2"
+                              ),
+                              self.renderMultiEntryEditor(
+                                "Limitations",
+                                Array.isArray(st.userRecordForm.limitations) ? st.userRecordForm.limitations : parseAdminListEntries(st.userRecordForm.limitation, ["NONE"]),
+                                function (nextLims) {
+                                  self.setState({
+                                    userRecordForm: Object.assign({}, st.userRecordForm, {
+                                      limitations: nextLims,
+                                      limitation: nextLims.filter(Boolean).join("\n")
+                                    })
+                                  });
+                                },
+                                "Add Another Limitation",
+                                "e.g., NONE",
+                                "adm-field adm-col-span-2"
+                              ),
                               self.renderField("Status Tab", "bucket_status", st.userRecordForm.bucket_status, function (ev) {
                                 var bVal = ev.target.value;
                                 var n = Object.assign({}, st.userRecordForm, { bucket_status: bVal, status: bVal.toUpperCase() });
@@ -4056,6 +4199,14 @@
                                             className: "adm-btn adm-btn-sm adm-btn-ghost",
                                             onClick: function () {
                                               var merged = Object.assign({}, defaultRecordPayload(r.record_type), p);
+                                              if (r.record_type === "certificate") {
+                                                var editCaps = parseAdminListEntries(p.capacities != null ? p.capacities : p.capacity, [""]);
+                                                var editLims = parseAdminListEntries(p.limitations != null ? p.limitations : p.limitation, ["NONE"]);
+                                                merged.capacities = editCaps.length ? editCaps : [""];
+                                                merged.capacity = editCaps.join("\n");
+                                                merged.limitations = editLims.length ? editLims : ["NONE"];
+                                                merged.limitation = editLims.join("\n");
+                                              }
                                               self.setState({
                                                 userEditingRecordId: r.id,
                                                 userRecordType: r.record_type,
@@ -4245,7 +4396,7 @@
                                   React.createElement("div", { className: "adm-mono adm-cell-muted" }, c.certificate_no || c.certificate_number || "-")
                                 ),
                                 React.createElement("td", null,
-                                  React.createElement("div", { className: "adm-cell-strong" }, c.capacity || c.title_of_certificate || "-"),
+                                  React.createElement("div", { className: "adm-cell-strong" }, formatCapSummary(c)),
                                   React.createElement("div", { className: "adm-cell-muted" }, c.regulation_no || c.certificate_type || "-")
                                 ),
                                 React.createElement("td", { className: "adm-mono" }, (c.issue_date || "-") + " · " + (c.expiry_date || "-")),
@@ -4641,13 +4792,36 @@
                       self.renderField("Function", "function_name", cf.function_name, setCf, { colClass: "adm-field adm-col-span-2" }),
                       self.renderField("Level of Responsibility", "level_of_responsibility", cf.level_of_responsibility, setCf),
                       self.renderField("Regulation No.", "regulation_no", cf.regulation_no, setCf),
-                      self.renderField("Capacity", "capacity", cf.capacity, setCf),
                       self.renderField("Status", "status", cf.status, setCf, { options: ["VALID", "ON HOLD", "EXPIRED", "REVOKED"] }),
                       self.renderField("Issue Date", "issue_date", cf.issue_date, setCf, { placeholder: "e.g. June 19, 2024" }),
                       self.renderField("Expiry Date", "expiry_date", cf.expiry_date, setCf, { placeholder: "e.g. June 19, 2029" }),
                       self.renderField("Date of Birth", "birth_date", cf.birth_date, setCf, { placeholder: "e.g. August 15, 1994" }),
                       self.renderField("Revalidation Date", "revalidation_date", cf.revalidation_date, setCf),
-                      self.renderField("Limitations (comma-separated)", "limitations", cf.limitations, setCf, { colClass: "adm-field adm-col-span-2" }),
+                      self.renderMultiEntryEditor(
+                        "Capacities",
+                        Array.isArray(cf.capacities) ? cf.capacities : parseAdminListEntries(cf.capacity, [""]),
+                        function (nextCaps) {
+                          var c = Object.assign({}, cf, {
+                            capacities: nextCaps,
+                            capacity: nextCaps.filter(Boolean).join("\n")
+                          });
+                          self.setState({ certForm: c });
+                        },
+                        "Add Another Capacity",
+                        "e.g. Authorized to supervise institutional operations.",
+                        "adm-field adm-col-span-3"
+                      ),
+                      self.renderMultiEntryEditor(
+                        "Limitations",
+                        Array.isArray(cf.limitations) ? cf.limitations : parseAdminListEntries(cf.limitations, ["NONE"]),
+                        function (nextLims) {
+                          var c = Object.assign({}, cf, { limitations: nextLims });
+                          self.setState({ certForm: c });
+                        },
+                        "Add Another Limitation",
+                        "e.g. NONE",
+                        "adm-field adm-col-span-3"
+                      ),
                       self.renderField("Remarks", "remarks", cf.remarks, setCf, { colClass: "adm-field adm-col-span-3" }),
                       React.createElement("div", { className: "adm-field adm-col-span-3" },
                         React.createElement("label", { className: "adm-label" }, "Officer Portrait (URL or Upload Image)"),
