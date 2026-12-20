@@ -1,44 +1,69 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import fs from 'fs';
+import {defineConfig, Plugin} from 'vite';
+
+function copyStaticPagesPlugin(): Plugin {
+  return {
+    name: 'copy-static-pages',
+    closeBundle() {
+      const distDir = path.resolve(__dirname, 'dist');
+      const htmlFiles = [
+        'signin.html',
+        'register-type.html',
+        'examination-schedules.html',
+        'verify-id-certificate.html',
+        'verify-qr-code.html',
+        'verify-recaptcha.html',
+        'done.html',
+      ];
+      
+      const copyRecursive = (src: string, dest: string) => {
+        if (!fs.existsSync(src)) return;
+        const stats = fs.statSync(src);
+        if (stats.isDirectory()) {
+          if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
+          fs.readdirSync(src).forEach((child) => {
+            copyRecursive(path.join(src, child), path.join(dest, child));
+          });
+        } else {
+          fs.copyFileSync(src, dest);
+        }
+      };
+
+      for (const file of [...htmlFiles, 'sw.js', 'favicon.ico', 'download.png']) {
+        const srcPath = path.resolve(__dirname, file);
+        const destPath = path.join(distDir, file);
+        if (fs.existsSync(srcPath)) {
+          fs.copyFileSync(srcPath, destPath);
+        }
+      }
+
+      copyRecursive(path.resolve(__dirname, 'public'), distDir);
+      copyRecursive(path.resolve(__dirname, 'static'), path.join(distDir, 'static'));
+      copyRecursive(path.resolve(__dirname, 'officer_image'), path.join(distDir, 'officer_image'));
+      copyRecursive(path.resolve(__dirname, 'assets'), path.join(distDir, 'assets'));
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [
-      react(),
-      tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
-      {
-        name: 'copy-unbundled-src-assets',
-        apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
-          }
-        },
-      },
-    ],
+    root: __dirname,
+    plugins: [react(), tailwindcss(), copyStaticPagesPlugin()],
+    build: {
+      outDir: path.resolve(__dirname, 'dist'),
+      emptyOutDir: true,
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      hmr: false,
+      watch: null,
     },
   };
 });

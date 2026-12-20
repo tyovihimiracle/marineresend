@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "npx vite build --config marine_site-main/vite.config.ts",
-  "outputDirectory": "marine_site-main/dist",
+  "buildCommand": "npx vite build",
+  "outputDirectory": "dist",
   "functions": {
     "api/index.ts": {
       "maxDuration": 30
