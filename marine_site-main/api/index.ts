@@ -1,4 +1,4 @@
-import app from '../server.js';
+import app from '../marine_site-main/server.js';
 
 export default function handler(req: any, res: any) {
   try {
