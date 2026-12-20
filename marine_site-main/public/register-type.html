@@ -35,33 +35,36 @@
     <script src="/static/js/logo-data.js"></script>
     <script src="/static/js/browser-db-auth.js"></script>
     <style>
-      .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
+      .header img, header img, a[href="/"] img, a[href="index.html"] img {
         display: inline-block !important;
-        max-width: 205px !important;
-        width: 205px !important;
+        max-width: 250px !important;
+        width: auto !important;
         height: auto !important;
         visibility: visible !important;
         opacity: 1 !important;
       }
-      @media (min-width: 768px) and (max-width: 919.98px) {
-        .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
-          max-width: 175px !important;
-          width: 175px !important;
+      @media (min-width: 768px) and (max-width: 991.98px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 140px !important;
+          width: 140px !important;
           height: auto !important;
+        }
+        .header {
+          margin-bottom: 12px !important;
         }
       }
       @media (max-width: 767.98px) {
-        .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
           max-width: 100px !important;
           width: 100px !important;
           height: auto !important;
         }
-        .bg-wrapper .header {
+        .header {
           margin-bottom: 15px !important;
         }
       }
       @media (max-width: 480px) {
-        .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
           max-width: 85px !important;
           width: 85px !important;
           height: auto !important;
@@ -113,16 +116,12 @@ html, body {
   margin: 0 auto !important;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .index-wrapper {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 64px 20px 100px !important;
-  }
-  .index-wrapper:has(.mismo-reg-card),
-  .index-wrapper:has(video) {
-    padding-bottom: 240px !important;
+    padding: 56px 20px !important;
   }
   .index-wrapper .table-wrapper,
   .index-wrapper .table-row,
@@ -140,14 +139,7 @@ html, body {
     width: 100% !important;
     max-width: 900px !important;
     float: none !important;
-    display: block !important;
-    position: relative !important;
-    min-height: 445px !important;
-    border-radius: 10px !important;
-    overflow: visible !important;
-    padding: 0 !important;
-    background-image: linear-gradient(-43deg, #e74c3c, #0031a5 88%) !important;
-    box-shadow: 0 6px 14px 0 rgba(0, 16, 54, .55) !important;
+    min-height: 445px;
   }
   .bg-wrapper::after {
     content: "";
@@ -155,79 +147,78 @@ html, body {
     clear: both;
   }
   .bg-wrapper .left {
-    margin-right: 470px !important;
-    width: auto !important;
-    padding: 14px 12px 1px !important;
-  }
-  .bg-wrapper .left .header {
-    text-align: center !important;
-    max-width: 500px !important;
-    margin: 12px auto 24px !important;
-  }
-  .bg-wrapper .left .header img {
-    display: inline-block !important;
-    width: 205px !important;
-    max-width: 205px !important;
-    height: auto !important;
-    margin-bottom: 12px !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-  }
-  .bg-wrapper .left .header h2 {
-    font-size: 1.75rem !important;
-    font-weight: 100 !important;
-    line-height: 1.24 !important;
-    margin-top: 0 !important;
-  }
-  .bg-wrapper .right {
-    width: auto !important;
+    margin-right: 455px !important;
   }
   .bg-wrapper .right .position {
-    width: 450px !important;
-    max-width: 450px !important;
+    width: 430px !important;
+    max-width: calc(49% - 10px) !important;
     position: absolute !important;
     right: 15px !important;
     top: -35px !important;
-    margin: 0 !important;
     min-height: 513px !important;
-    border-radius: 10px !important;
-    padding: 1.5rem !important;
-  }
-  .bg-wrapper .right .position .form-wrapper .row > .col-md-6 {
-    flex: 0 0 50% !important;
-    max-width: 50% !important;
-  }
-  .bg-wrapper .right .position .form-wrapper .col-md-6 .btn-block {
-    font-size: 13.5px !important;
-    padding: 0.42rem 0.55rem !important;
-    white-space: nowrap !important;
   }
 }
 
-@media (min-width: 768px) and (max-width: 919.98px) {
-  .bg-wrapper .left {
-    margin-right: 52% !important;
-    padding: 16px 14px 1px !important;
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .index-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 28px 20px !important;
   }
-  .bg-wrapper .left .header img {
-    width: 175px !important;
-    max-width: 175px !important;
+  .index-wrapper .table-wrapper,
+  .index-wrapper .table-row,
+  .index-wrapper .table-cell {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .inner-wrapper {
+    max-width: 680px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+  }
+  .bg-wrapper {
+    width: 100% !important;
+    max-width: 680px !important;
+    float: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+  }
+  .bg-wrapper .left {
+    margin-right: 0 !important;
+    width: 100% !important;
+    padding: 24px 28px 16px !important;
+  }
+  .bg-wrapper .left .header {
+    margin: 0 auto 8px !important;
+    max-width: 560px !important;
   }
   .bg-wrapper .left .header h2 {
-    font-size: 1.45rem !important;
-    line-height: 1.25 !important;
+    font-size: 1.35rem !important;
+    line-height: 1.35 !important;
+    margin-top: 10px !important;
+  }
+  .bg-wrapper .right {
+    width: 100% !important;
   }
   .bg-wrapper .right .position {
-    width: 48% !important;
-    max-width: 450px !important;
-    right: 15px !important;
-    top: -35px !important;
-    min-height: 513px !important;
-    padding: 1.25rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    position: relative !important;
+    right: auto !important;
+    top: auto !important;
+    margin: 0 !important;
+    min-height: auto !important;
+    border-radius: 0 0 10px 10px !important;
+    padding: 24px 28px !important;
   }
-  .bg-wrapper .right .position .form-wrapper .col-md-6 .btn-block {
-    font-size: 12px !important;
-    padding: 0.38rem 0.45rem !important;
+  .bg-wrapper .right .position .form-wrapper .row > .col-md-6 {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
   }
   .card {
     margin: 12px auto !important;
@@ -373,33 +364,36 @@ html, body {
 <link href="/static/css/main.3ab323b0.chunk.css" rel="stylesheet"/>
 <script charset="utf-8" src="/static/js/27.8834cc00.chunk.js"></script>
 <style>
-      .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
+      .header img, header img, a[href="/"] img, a[href="index.html"] img {
         display: inline-block !important;
-        max-width: 205px !important;
-        width: 205px !important;
+        max-width: 250px !important;
+        width: auto !important;
         height: auto !important;
         visibility: visible !important;
         opacity: 1 !important;
       }
-      @media (min-width: 768px) and (max-width: 919.98px) {
-        .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
-          max-width: 175px !important;
-          width: 175px !important;
+      @media (min-width: 768px) and (max-width: 991.98px) {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
+          max-width: 140px !important;
+          width: 140px !important;
           height: auto !important;
+        }
+        .header {
+          margin-bottom: 12px !important;
         }
       }
       @media (max-width: 767.98px) {
-        .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
           max-width: 100px !important;
           width: 100px !important;
           height: auto !important;
         }
-        .bg-wrapper .header {
+        .header {
           margin-bottom: 15px !important;
         }
       }
       @media (max-width: 480px) {
-        .bg-wrapper .header img, .index-wrapper header img, .bg-wrapper a[href="/"] img, .bg-wrapper a[href="index.html"] img {
+        .header img, header img, a[href="/"] img, a[href="index.html"] img {
           max-width: 85px !important;
           width: 85px !important;
           height: auto !important;

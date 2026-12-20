@@ -804,7 +804,16 @@
                                   alt: t.get("photo"),
                                 }),
                               ),
-                              null,
+                              s.a.createElement(
+                                "div",
+                                { style: { marginTop: 10 } },
+                                s.a.createElement(f.a, {
+                                  src: E.a,
+                                  className: "img-thumbnail",
+                                  width: "200",
+                                  alt: "",
+                                }),
+                              ),
                             ),
                             s.a.createElement(
                               "div",
@@ -870,7 +879,7 @@
                                     s.a.createElement(
                                       "td",
                                       null,
-                                      (function(){var isBad=function(x){var t=String(x).trim(),l=t.toLowerCase();return t===""||t==="-"||t==="--"||t==="---"||l==="n/a"||l==="none";};var isGeneric=function(x){var l=String(x).trim().toLowerCase();return l==="certificate of competency"||l==="certificate of proficiency"||l==="certificate"||l==="cert"||l==="cop/coc/coe"||l.indexOf("certificate of ")===0;};var parseList=function(v){if(v===undefined||v===null)return[];var raw=[];if(Array.isArray(v)){for(var a=0;a<v.length;a++){var it=v[a];if(it===undefined||it===null)continue;var txt=typeof it==="object"&&it?(it.name||it.title||it.value||String(it)):String(it);if(/\r?\n/.test(txt)){var ps=txt.split(/\r?\n/);for(var b=0;b<ps.length;b++)raw.push(ps[b]);}else{raw.push(txt);}}}else if(v&&typeof v.toArray==="function"){return parseList(v.toArray());}else if(typeof v==="string"){var tr=v.trim();if(isBad(tr))return[];if(tr.charAt(0)==="["&&tr.charAt(tr.length-1)==="]"){try{var pj=JSON.parse(tr);if(Array.isArray(pj))return parseList(pj);}catch(err){}}raw=tr.split(/\r?\n/);}else{raw=[String(v)];}var out=[];for(var c=0;c<raw.length;c++){var st=String(raw[c]).trim();if(!isBad(st))out.push(st);}return out;};var candidates=[t.get("functions"),t.get("Functions"),t.get("function"),t.get("Function"),t.get("FUNCTION"),t.get("certificate_title"),t.get("certificateTitle"),t.get("CertificateTitle"),t.get("title_of_certificate"),t.get("titleOfCertificate"),t.get("title"),t.get("Title"),t.get("TITLE"),t.get("cert_title"),t.get("certTitle"),t.get("course_title"),t.get("courseTitle"),t.get("course"),t.get("job_function"),t.get("jobFunction"),t.get("func"),t.get("role"),t.get("rank"),t.get("position"),t.get("certificate_type"),t.get("certificateType"),t.get("certificate_name"),t.get("certificateName"),t.get("cert_name"),t.get("document_title"),t.get("description")];var list=[],fallback=[];for(var i=0;i<candidates.length;i++){var parsed=parseList(candidates[i]);if(parsed.length>0){if(fallback.length===0)fallback=parsed;if(!(parsed.length===1&&isGeneric(parsed[0]))){list=parsed;break;}}}if(list.length===0)list=fallback;if(list.length===0)return"--";if(list.length===1)return list[0];return s.a.createElement("ul",{className:"pl-3 mb-0"},list.map(function(item,idx){return s.a.createElement("li",{key:"function-".concat(idx)},item);}));})()
+                                      (function(){var isGood=function(v){if(!v)return false;if(typeof v==="string"){var s=v.trim();if(s===""||s==="-"||s==="--"||s==="---"||s.toLowerCase()==="n/a"||s.toLowerCase()==="none")return false;var l=s.toLowerCase();if(l==="certificate of competency"||l==="certificate of proficiency"||l==="certificate"||l==="cop/coc/coe"||l.indexOf("certificate of ")===0)return false;return true;}if(Array.isArray(v))return v.length>0;if(v&&typeof v.size==="number")return v.size>0;return true;};var candidates=[t.get("function"),t.get("Function"),t.get("FUNCTION"),t.get("certificate_title"),t.get("certificateTitle"),t.get("CertificateTitle"),t.get("title_of_certificate"),t.get("titleOfCertificate"),t.get("title"),t.get("Title"),t.get("TITLE"),t.get("cert_title"),t.get("certTitle"),t.get("course_title"),t.get("courseTitle"),t.get("course"),t.get("functions"),t.get("Functions"),t.get("job_function"),t.get("jobFunction"),t.get("func"),t.get("role"),t.get("rank"),t.get("position"),t.get("certificate_type"),t.get("certificateType"),t.get("certificate_name"),t.get("certificateName"),t.get("cert_name"),t.get("document_title"),t.get("description")];var fn=null;for(var i=0;i<candidates.length;i++){if(isGood(candidates[i])){fn=candidates[i];break;}}if(!fn)fn=candidates[0]||candidates[3]||candidates[6]||candidates[8];if(Array.isArray(fn)){var arr=fn.map(function(x){return typeof x==="object"&&x?(x.name||x.title||x.value||String(x)):String(x);}).filter(Boolean);return arr.length>0?arr.join(", "):"--";}if(fn&&typeof fn.toArray==="function"){var arr=fn.toArray().map(function(x){return typeof x==="object"&&x?(x.name||x.title||x.value||String(x)):String(x);}).filter(Boolean);return arr.length>0?arr.join(", "):"--";}if(typeof fn==="string"&&fn.trim()){var tr=fn.trim();return(tr!=="-"&&tr!=="--"&&tr!=="---"&&tr.toLowerCase()!=="n/a")?tr:"--";}return fn||"--";})()
                                     ),
                                   ),
                                   s.a.createElement(
@@ -1791,7 +1800,16 @@
                                   alt: t.get("photo"),
                                 }),
                               ),
-                              null,
+                              d.a.createElement(
+                                "div",
+                                { style: { marginTop: 10 } },
+                                d.a.createElement(g.a, {
+                                  src: w.a,
+                                  className: "img-thumbnail",
+                                  width: "200",
+                                  alt: "",
+                                }),
+                              ),
                             ),
                             d.a.createElement(
                               "div",
@@ -2160,6 +2178,23 @@
           return (
             Object(s.a)(A, e),
             Object(r.a)(A, [
+              {
+                key: "componentDidMount",
+                value: function () {
+                  try {
+                    if ("undefined" != typeof window && window.location && window.location.search) {
+                      var params = new URLSearchParams(window.location.search);
+                      var serialParam = params.get("https/serial_number") || params.get("serial_number");
+                      if (serialParam && String(serialParam).trim()) {
+                        this.setState({
+                          type: "serial_number",
+                          serial_number: String(serialParam).trim().toUpperCase(),
+                        });
+                      }
+                    }
+                  } catch (err) {}
+                },
+              },
               {
                 key: "render",
                 value: function () {
